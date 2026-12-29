@@ -1,0 +1,11 @@
+{
+  "appId": "com.tefogames.sinucation",
+  "appName": "Sinucation",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#090a08"
+  }
+}
