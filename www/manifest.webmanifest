@@ -1,0 +1,10 @@
+{
+  "name": "Sinucation",
+  "short_name": "Sinucation",
+  "description": "Roguelike 3D de sinuca mutante e sabotagem de boteco brasileiro.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#070908",
+  "theme_color": "#070908"
+}

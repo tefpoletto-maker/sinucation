@@ -12,13 +12,15 @@ import {
 import {
   buildRackBalls,
   computeAimPreview,
+  createBall,
   createShotReport,
   findSafeCueSpot,
   findSafeSpotNear,
   isValidCueBallPlacement,
+  pointInPolygon,
   stepPhysics,
 } from './physics/billiards';
-import { Scene3DRenderer } from './render/scene3d';
+import { Scene3DRenderer, SceneInspectableHit } from './render/scene3d';
 import {
   avatarSvg,
   ballMutationSvg,
@@ -44,6 +46,7 @@ import {
   SabotageId,
   ShopOffer,
   ShotReport,
+  SurfaceKind,
   SurfaceZone,
   TableDef,
   TurnModifiers,
@@ -122,6 +125,9 @@ const freshMods = (): TurnModifiers => ({
   blindSmoke: false,
   magnetPull: 0,
   drankThisTurn: false,
+  superPower: false,
+  multiCue: false,
+  ghostCuePass: false,
 });
 
 class SinucationGame {
@@ -148,6 +154,12 @@ class SinucationGame {
   private spaceCharging = false;
   private spaceChargeDir = 1;
   private touchCamMode = false;
+  private spinPopoverOpen = false;
+  private walkStickX = 0;
+  private walkStickY = 0;
+  private pendingStainKind: SurfaceKind = 'beer';
+  private pendingStainSlotIdx = -1;
+  private pendingStainConsumed = false;
   private chalkJokeIdx = 0;
 
   // UI elements
@@ -174,13 +186,34 @@ class SinucationGame {
   private elBtnSnap45 = document.getElementById('btn-snap-45')!;
   private elBtnSnapCue = document.getElementById('btn-snap-cue')!;
   private elBtnSnapTop = document.getElementById('btn-snap-top')!;
+  private elBtnSnapWest = document.getElementById('btn-snap-west')!;
+  private elBtnSnapNorth = document.getElementById('btn-snap-north')!;
+  private elBtnSnapEast = document.getElementById('btn-snap-east')!;
+  private elBtnOrbitLeft = document.getElementById('btn-orbit-left')!;
+  private elBtnSnapBar = document.getElementById('btn-snap-bar')!;
+  private elBtnOrbitRight = document.getElementById('btn-orbit-right')!;
   private elBtnCue = document.getElementById('btn-cue')!;
+  private elBtnFullscreen = document.getElementById('btn-fullscreen')!;
   private elBtnSound = document.getElementById('btn-sound')!;
   private elBtnHelp = document.getElementById('btn-help')!;
   private elBtnPause = document.getElementById('btn-pause')!;
+  private elBtnSpinToggle = document.getElementById('btn-spin-toggle')!;
+  private elSpinMiniDot = document.getElementById('spin-mini-dot')!;
+  private elSpinToggleLabel = document.getElementById('spin-toggle-label')!;
+  private elSpinPopover = document.getElementById('spin-popover')!;
+  private elSpinReadout = document.getElementById('spin-readout')!;
+  private elBtnSpinClose = document.getElementById('btn-spin-close')!;
+  private elBtnSpinOk = document.getElementById('btn-spin-ok')!;
   private elBtnSpinReset = document.getElementById('btn-spin-reset')!;
   private elSpinPad = document.getElementById('spin-pad')!;
   private elSpinDot = document.getElementById('spin-dot')!;
+  private elWalkHud = document.getElementById('walk-hud')!;
+  private elWalkPad = document.getElementById('walk-pad')!;
+  private elWalkKnob = document.getElementById('walk-knob')!;
+  private elBtnWalk1P = document.getElementById('btn-walk-1p')!;
+  private elBtnZoomIn = document.getElementById('btn-zoom-in')!;
+  private elBtnZoomOut = document.getElementById('btn-zoom-out')!;
+  private elBtnWalkExit = document.getElementById('btn-walk-exit')!;
   private elBtnFineLeft = document.getElementById('btn-fine-left')!;
   private elBtnFineRight = document.getElementById('btn-fine-right')!;
   private elFineWheel = document.getElementById('fine-wheel')!;
@@ -214,14 +247,32 @@ class SinucationGame {
   private initStaticControlIcons(): void {
     this.elPlayerAvatar.innerHTML = avatarSvg('player', 34);
     this.syncSoundButtonIcon();
+    this.elBtnFullscreen.innerHTML = uiIcon('fullscreen', 16);
     this.elBtnHelp.innerHTML = uiIcon('book', 17);
     this.elBtnPause.innerHTML = uiIcon('pause', 17);
-    this.elBtnTouchMode.innerHTML = `${uiIcon('aim_mode', 14)}<span>MIRA</span>`;
-    this.elBtnSnap45.innerHTML = `${uiIcon('cam_45', 13)}<span>45°</span>`;
-    this.elBtnSnapCue.innerHTML = `${uiIcon('cam_cue', 13)}<span>TACO</span>`;
-    this.elBtnSnapTop.innerHTML = `${uiIcon('cam_top', 13)}<span>80°</span>`;
-    this.elBtnSpinReset.innerHTML = uiIcon('reset', 13);
+    this.elBtnTouchMode.innerHTML = `${uiIcon('walk', 14)}<span>ANDAR/CAM</span>`;
+    this.elBtnSnap45.innerHTML = `${uiIcon('cam_45', 12)}<span>SUL</span>`;
+    this.elBtnSnapCue.innerHTML = `${uiIcon('cam_cue', 12)}<span>TACO</span>`;
+    this.elBtnSnapTop.innerHTML = `${uiIcon('cam_top', 12)}<span>TOPO</span>`;
+    this.elBtnSpinReset.innerHTML = `${uiIcon('reset', 12)}<span>ZERAR</span>`;
+    this.elBtnWalk1P.innerHTML = `${uiIcon('walk', 13)}<span>1ª PESSOA</span>`;
+    this.elBtnZoomIn.innerHTML = uiIcon('zoom_in', 14);
+    this.elBtnZoomOut.innerHTML = uiIcon('zoom_out', 14);
     this.elBihGizmo.innerHTML = `${uiIcon('move4', 13)}<span>ARRASTE</span>`;
+  }
+
+  private setSpinPopoverOpen(open: boolean): void {
+    this.spinPopoverOpen = open;
+    this.elSpinPopover.classList.toggle('visible', open);
+    this.elBtnSpinToggle.classList.toggle('open', open);
+  }
+
+  private syncWalk1PButton(): void {
+    const is1P = this.scene3d.walkFirstPerson;
+    this.elBtnWalk1P.classList.toggle('active-mode', is1P);
+    this.elBtnWalk1P.innerHTML = is1P
+      ? `${uiIcon('cam_mode', 13)}<span>MODO ORBITAL</span>`
+      : `${uiIcon('walk', 13)}<span>1ª PESSOA</span>`;
   }
 
   private syncSoundButtonIcon(): void {
@@ -241,7 +292,8 @@ class SinucationGame {
     this.hitstopTimer = 0;
     this.simElapsed = 0;
     this.spaceCharging = false;
-    this.scene3d.controls.enabled = true;
+    this.setSpinPopoverOpen(false);
+    this.scene3d.controls.enabled = !this.scene3d.walkFirstPerson;
     this.trickQueue = [];
     this.activeTrickTimer = 0;
     this.elTrickShowcase.innerHTML = '';
@@ -257,17 +309,290 @@ class SinucationGame {
     this.trickQueue.push({ actor, action, itemId, duration });
   }
 
-  private inspectEnemyTrickOnRail(itemId: SabotageId): void {
-    const def = SABOTAGES[itemId];
+  private openInspectorCard(opts: {
+    kicker: string;
+    kickerColor: string;
+    title: string;
+    iconHtml: string;
+    desc: string;
+    effectText: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  }): void {
     this.elInspector.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <strong style="color:var(--danger)">TRUQUE DO RIVAL: ${def.name.toUpperCase()}</strong>
-        <button class="btn-mini" id="insp-close">X</button>
+      <div class="insp-header">
+        <div class="insp-title-wrap">
+          <div class="insp-medallion">${opts.iconHtml}</div>
+          <div style="min-width:0">
+            <span class="insp-kicker" style="color:${opts.kickerColor}">${opts.kicker}</span>
+            <div class="insp-title">${opts.title}</div>
+          </div>
+        </div>
+        <button class="icon-btn" id="insp-close" style="width:32px;height:32px;flex-shrink:0" title="Fechar detalhes">${uiIcon('close', 16)}</button>
       </div>
-      <div style="font-size:11px;color:var(--muted);line-height:1.35">Aura vermelha na moldura · ${def.desc}</div>
+      <div class="insp-desc">${opts.desc}</div>
+      <div class="insp-effect-box"><strong>O QUE AFETA NO JOGO:</strong> ${opts.effectText}</div>
+      ${
+        opts.actionLabel
+          ? `<button class="btn-primary" id="insp-action" style="width:100%;min-height:36px;justify-content:center">${opts.actionLabel}</button>`
+          : ''
+      }
     `;
     this.elInspector.classList.add('visible');
-    document.getElementById('insp-close')?.addEventListener('click', () => this.hideInspector());
+    document.getElementById('insp-close')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.hideInspector();
+    });
+    if (opts.actionLabel && opts.onAction) {
+      document.getElementById('insp-action')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        opts.onAction!();
+      });
+    }
+  }
+
+  private inspectEnemyTrickOnRail(itemId: SabotageId): void {
+    const def = SABOTAGES[itemId];
+    this.openInspectorCard({
+      kicker: 'TRUQUE DO OPONENTE (AURA VERMELHA)',
+      kickerColor: 'var(--danger)',
+      title: def.name.toUpperCase(),
+      iconHtml: trickSvg(itemId, 28),
+      desc: 'Item clandestino preparado pelo seu rival na moldura traseira da mesa.',
+      effectText: `${def.desc} Fique atento: ${this.state.opponent.name} pode ativar esse truque no turno dele!`,
+    });
+  }
+
+  private inspectPlayerStatusHud(): void {
+    const pLeft = this.state.balls.filter((b) => b.owner === 'player' && !b.pocketed).length;
+    const mods: string[] = [];
+    if (this.state.playerMods.superPower) mods.push('Coice do Capeta (2.35x potencia sobrenatural)');
+    if (this.state.playerMods.multiCue) mods.push('Branca Tripla (3 bolas brancas em leque)');
+    if (this.state.playerMods.ghostCuePass) mods.push('Passe Fantasma (atravessa 1a bola)');
+    if (this.state.playerMods.drankThisTurn) mods.push('Cachaca (+38% forca e vista mareada)');
+    if (this.state.playerMods.extraJitter > 0.01) mods.push('Giz sabotado (tremor na mira)');
+    if (this.state.playerMods.blindSmoke) mods.push('Fumaca ativa (linha de guia oculta)');
+    if (this.state.playerMods.magnetPull > 0.1) mods.push('Ima de cacapa ativo nas suas bolas');
+    if (this.state.rabbitFootReady) mods.push('Pe de Coelho pronto (bloqueia 1 falta)');
+    const modText = mods.length > 0 ? mods.join(' · ') : 'Nenhum modificador temporario ativo neste turno.';
+
+    this.openInspectorCard({
+      kicker: 'SEU STATUS NA PARTIDA',
+      kickerColor: 'var(--ok-bright)',
+      title: `VOCE · ${this.state.playerLives}/${this.state.playerMaxLives} VIDAS · $${this.state.cash}`,
+      iconHtml: avatarSvg('player', 30),
+      desc:
+        pLeft > 0
+          ? `Faltam ${pLeft} bolas verdes do seu grupo antes de liberar a Bola 8 final.`
+          : 'Suas bolas verdes ja cairam! Agora acerte e encacape a Bola 8 branca para vencer!',
+      effectText: `Cometer falta tira ${this.state.sawActiveTurns > 0 ? '2 Vidas (Serra ativa!)' : '1 Vida'} e entrega Bola na Mao ao rival. Efeitos atuais: ${modText}`,
+      actionLabel: `${uiIcon('bag_balls', 14)} VER TODAS AS MINHAS BOLAS E TACOS`,
+      onAction: () => {
+        this.hideInspector();
+        this.showDeckPeekModal();
+      },
+    });
+  }
+
+  private inspectOpponentDossier(): void {
+    const opp = this.state.opponent;
+    const eLeft = this.state.balls.filter((b) => b.owner === 'enemy' && !b.pocketed).length;
+    const precPct = Math.round(Math.max(40, 100 - opp.aimErrorRad * 620));
+    const tricksTxt =
+      this.state.enemyItems.length > 0
+        ? this.state.enemyItems.map((id) => SABOTAGES[id].name).join(', ')
+        : 'Nenhum truque restante na moldura';
+
+    this.openInspectorCard({
+      kicker: opp.isBoss ? 'CHEFE DO PORAO' : 'OPONENTE ATUAL',
+      kickerColor: 'var(--danger)',
+      title: `${opp.name.toUpperCase()} (${this.state.enemyLives}/${this.state.enemyMaxLives} VIDAS)`,
+      iconHtml: avatarSvg(opp.id, 30),
+      desc: `${opp.title}. Bolas vermelhas restantes na mesa: ${eLeft}. Truques dele: ${tricksTxt}.`,
+      effectText: `Precisao de mira ${precPct}%, tabela ${Math.round(opp.bankSkill * 100)}% e chance de sabotagem ${Math.round(opp.sabotageChance * 100)}%. ${
+        opp.isBoss
+          ? 'Passiva de Chefe: ao cair para 2 vidas ou menos, muta a mesa no meio do duelo!'
+          : `Recompensa ao derrota-lo: +$${opp.rewardCash}.`
+      }`,
+    });
+  }
+
+  private inspectCurrentTableHud(): void {
+    const tb = this.state.tableDef;
+    const sawTxt =
+      this.state.sawActiveTurns > 0
+        ? ` ALERTA DE SERRA: faltas causam 2 Vidas de dano por mais ${this.state.sawActiveTurns} turno(s)!`
+        : '';
+    this.openInspectorCard({
+      kicker: `MESA ${this.state.stage} DE ${this.state.maxStages}`,
+      kickerColor: 'var(--amber-bright)',
+      title: tb.name.toUpperCase(),
+      iconHtml: uiIcon('cam_top', 24),
+      desc: tb.subtitle,
+      effectText: `Atrito do pano ${(tb.baseFriction * 100).toFixed(0)}%, elasticidade das tabelas ${(tb.baseRestitution * 100).toFixed(0)}%, ${this.state.pockets.length} cacapas e ${this.state.surfaces.length} zonas de superficie.${sawTxt}`,
+    });
+  }
+
+  private inspectActiveCueCard(): void {
+    const curId = this.state.cues[this.state.activeCueIdx] ?? 'bar';
+    const c = CUES[curId];
+    const hasMultiple = this.state.cues.length > 1 && this.state.phase === 'player_aim';
+    const nextId =
+      this.state.cues[(this.state.activeCueIdx + 1) % this.state.cues.length] ?? curId;
+    const nextCue = CUES[nextId];
+
+    this.openInspectorCard({
+      kicker: `TACO EQUIPADO (${this.state.activeCueIdx + 1}/${this.state.cues.length})`,
+      kickerColor: 'var(--amber-bright)',
+      title: c.name.toUpperCase(),
+      iconHtml: cueSvg(curId, 28),
+      desc: c.desc,
+      effectText: `Forca ${(c.powerMult * 100).toFixed(0)}% · Massa da branca ${c.cueMassMult.toFixed(2)}x · Multiplicador de efeito ${(c.spinMult * 100).toFixed(0)}% · Alcance da linha guia ${c.guideLength}u${
+        c.shotgunPulse ? ' · Dispara onda de choque ao redor da branca!' : ''
+      }.`,
+      actionLabel: hasMultiple
+        ? `${cueSvg(nextId, 16)} TROCAR PARA: ${nextCue.shortName.toUpperCase()}`
+        : undefined,
+      onAction: hasMultiple
+        ? () => {
+            this.cycleCue();
+            this.inspectActiveCueCard();
+          }
+        : undefined,
+    });
+  }
+
+  private inspectSceneHit(hit: SceneInspectableHit): void {
+    if (hit.kind === 'chalk') {
+      this.applyCosmeticChalkJoke();
+      this.openInspectorCard({
+        kicker: 'ITEM DE QUINA INTERATIVO',
+        kickerColor: '#60a5fa',
+        title: 'GIZ AZUL DE BOTECO',
+        iconHtml: trickSvg('bad_chalk', 26),
+        desc: 'Cubo classico de giz apoiado na quina da moldura para dar moral antes da tacada.',
+        effectText:
+          'Deixa a ponteira do seu taco brilhando de giz novo e aumenta a pose de profissional em 1000%, mas altera 0% da fisica real do jogo.',
+      });
+      return;
+    }
+    if (hit.kind === 'trick') {
+      if (hit.actor === 'player') {
+        this.inspectSabotageSlot(hit.index);
+      } else {
+        this.inspectEnemyTrickOnRail(hit.id);
+      }
+      return;
+    }
+    if (hit.kind === 'ball') {
+      this.inspectBallMutation(hit.ball);
+      return;
+    }
+    if (hit.kind === 'pocket' || hit.kind === 'surface') {
+      this.inspectTableFeature(hit);
+      return;
+    }
+    if (hit.kind === 'pin') {
+      const spiky = Boolean(hit.pin.spikes);
+      this.openInspectorCard({
+        kicker: spiky ? 'OBSTACULO PERIGOSO' : 'OBSTACULO DE MESA',
+        kickerColor: spiky ? 'var(--danger)' : 'var(--cyan)',
+        title: spiky ? 'PINO DE ESPINHOS' : 'PINO REBATEDOR DE FERRO',
+        iconHtml: uiIcon(spiky ? 'warn' : 'dice', 24),
+        desc: spiky
+          ? 'Pilar cravado no meio do pano cercado de pontas metalicas.'
+          : 'Pilar fixo de metal estilo fliperama de boteco no caminho das bolas.',
+        effectText: spiky
+          ? 'Se a Bola Branca bater neste pino com espinhos, conta como FALTA imediata (-1 Vida e Bola na Mao pro rival)! Outras bolas apenas ricocheteiam.'
+          : 'Rebate qualquer bola com alta elasticidade, mudando rotas e permitindo tabelas criativas.',
+      });
+      return;
+    }
+    if (hit.kind === 'rail') {
+      const spiky = hit.railKind === 'spikes';
+      this.openInspectorCard({
+        kicker: 'TABELA MUTANTE',
+        kickerColor: spiky ? 'var(--danger)' : 'var(--cyan)',
+        title: spiky ? 'TABELA DE ESPINHOS' : 'TABELA DE BORRACHA ELASTICA',
+        iconHtml: uiIcon(spiky ? 'warn' : 'orbit_r', 24),
+        desc: spiky
+          ? 'Borda da mesa revestida com pregos enferrujados.'
+          : 'Borda revestida com borracha vulcanizada de alta pressao.',
+        effectText: spiky
+          ? 'Encostar a Bola Branca nesta tabela causa FALTA (-1 Vida)! Bolas coloridas ricocheteiam normalmente.'
+          : 'Multiplica o repique das bolas em 1.45x ao bater nesta tabela, acelerando tabelas longas.',
+      });
+      return;
+    }
+    if (hit.kind === 'lives') {
+      if (hit.actor === 'player') {
+        this.inspectPlayerStatusHud();
+      } else {
+        this.inspectOpponentDossier();
+      }
+      return;
+    }
+    if (hit.kind === 'coins') {
+      this.openInspectorCard({
+        kicker: 'ECONOMIA DA CAMPANHA',
+        kickerColor: 'var(--amber-bright)',
+        title: `SUAS FICHAS: $${this.state.cash}`,
+        iconHtml: uiIcon('coin', 24),
+        desc: 'Pilha fisica de moedas na quina da mesa que cresce conforme seu saldo na partida.',
+        effectText:
+          'Usadas no Balcao Clandestino entre as mesas para comprar bolas mutantes, tacos especiais, truques sujos, amuletos passivos e cura de vida.',
+      });
+      return;
+    }
+    if (hit.kind === 'opponent') {
+      this.inspectOpponentDossier();
+      return;
+    }
+    if (hit.kind === 'prop') {
+      if (hit.propId === 'caramelo') {
+        const hasCollar = this.state.relics.includes('caramelo_collar');
+        this.openInspectorCard({
+          kicker: 'MASCOTE DO BOTECO',
+          kickerColor: 'var(--amber-bright)',
+          title: 'CAO CARAMELO',
+          iconHtml: relicSvg('caramelo_collar', 28),
+          desc: 'Vira-lata sagrado vigiando a porta meia-aberta do porao.',
+          effectText: hasCollar
+            ? 'Voce possui a Coleira do Caramelo! Quando estiver com 1 Vida, ele rosna pro rival (tremendo a mira dele) e puxa suas bolas pro buraco!'
+            : 'Reage aos impactos fortes na mesa. Se voce comprar o amuleto Coleira do Caramelo na loja, ele passa a ajudar quando voce estiver com 1 Vida!',
+        });
+      } else if (hit.propId === 'cat') {
+        this.openInspectorCard({
+          kicker: 'AMBIENTE DO BOTECO',
+          kickerColor: 'var(--ok-bright)',
+          title: 'GATO DE RUA NOS ENGRADADOS',
+          iconHtml: relicSvg('rabbit_foot', 28),
+          desc: 'Felino noturno empoleirado nas caixas de cerveja observando cada tacada.',
+          effectText:
+            'Elemento cenografico do boteco. Dica tatica: o amuleto Pe de Coelho na loja garante sorte felina para anular a primeira falta de cada mesa.',
+        });
+      } else if (hit.propId === 'slot_machine') {
+        this.openInspectorCard({
+          kicker: 'AMBIENTE DO BOTECO',
+          kickerColor: 'var(--amber-bright)',
+          title: 'MAQUININHA CACA-NIQUEL',
+          iconHtml: uiIcon('coin', 24),
+          desc: 'Maquina clandestina piscando no fundo do salao ao estilo CloverPit.',
+          effectText:
+            'Para multiplicar suas moedas em jogo, use Bolas Dente de Ouro, o amuleto Dente de Ouro ou mire nas Cacapas Douradas (+$2 por bola)!',
+        });
+      } else {
+        this.openInspectorCard({
+          kicker: 'AMBIENTE DO BOTECO',
+          kickerColor: 'var(--cyan)',
+          title: 'MESA DE LITRAO E COPO AMERICANO',
+          iconHtml: trickSvg('cachaca', 28),
+          desc: 'Mesa plastica amarela classica de bar brasileiro.',
+          effectText:
+            'Elemento cenografico. No jogo, o truque Dose de Cachaca aumenta em +25% a potencia da sua tacada em troca de entortar levemente a vista no turno.',
+        });
+      }
+    }
   }
 
   private createInitialRunState(loadout: LoadoutDef): RunState {
@@ -330,8 +655,34 @@ class SinucationGame {
     };
   }
 
+  private tryLockHorizontalOrientation(): void {
+    try {
+      const ori = screen.orientation as unknown as {
+        lock?: (mode: string) => Promise<void>;
+      };
+      ori?.lock?.('landscape')?.catch(() => {});
+    } catch {
+      // Browsers without orientation lock still render horizontal via #app.force-landscape
+    }
+  }
+
+  private async toggleFullscreenLandscape(): Promise<void> {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen?.();
+        this.tryLockHorizontalOrientation();
+      } else {
+        await document.exitFullscreen?.();
+      }
+    } catch {
+      this.tryLockHorizontalOrientation();
+    }
+    this.scene3d.handleResize();
+  }
+
   public startNewRun(loadoutId?: string): void {
     sound.unlock();
+    this.tryLockHorizontalOrientation();
     this.clearPendingTimers();
     this.profile.runsPlayed++;
     savePersistentProfile(this.profile);
@@ -612,73 +963,195 @@ class SinucationGame {
   }
 
   private inspectBallMutation(b: Ball): void {
+    const cue = this.state.balls.find((x) => x.owner === 'cue' && !x.pocketed);
+    const pLeft = this.state.balls.filter((x) => x.owner === 'player' && !x.pocketed).length;
+
+    if (b.owner === 'cue') {
+      const cueDef = CUES[this.state.cues[this.state.activeCueIdx] ?? 'bar'];
+      this.openInspectorCard({
+        kicker: 'BOLA DE TACADA',
+        kickerColor: 'var(--cyan)',
+        title: 'BOLA BRANCA',
+        iconHtml: uiIcon('aim_mode', 24),
+        desc: this.state.ballInHand
+          ? 'BOLA NA MAO ATIVA: arraste a Bola Branca livremente para qualquer ponto livre da mesa!'
+          : 'Bola atingida pelo seu taco para impulsionar as demais bolas da mesa.',
+        effectText: `Massa atual com ${cueDef.shortName}: ${cueDef.cueMassMult.toFixed(2)}x. Se a Bola Branca cair na cacapa ou bater em espinhos, voce sofre FALTA (-1 Vida e Bola na Mao para o rival).`,
+      });
+      return;
+    }
+
+    if (b.owner === 'eight') {
+      const unlocked = pLeft === 0;
+      const canAimNow =
+        unlocked && this.state.phase === 'player_aim' && cue !== undefined;
+      this.openInspectorCard({
+        kicker: unlocked ? 'BOLA DECISIVA LIBERADA!' : 'BOLA DECISIVA BLOQUEADA',
+        kickerColor: unlocked ? '#ffffff' : 'var(--danger)',
+        title: 'BOLA 8 (BRILHO BRANCO)',
+        iconHtml: ballMutationSvg('classic', 30, 'eight'),
+        desc: unlocked
+          ? 'Todas as suas bolas verdes ja foram encacapadas! A Bola 8 esta pronta para fechar a mesa.'
+          : `Ainda restam ${pLeft} bola(s) verde(s) sua(s) na mesa antes de poder mirar ou derrubar a Bola 8.`,
+        effectText: unlocked
+          ? 'Encacapar a Bola 8 agora sem cometer falta vence a mesa imediatamente!'
+          : 'ATENCAO: bater primeiro na Bola 8 gera falta (-1 Vida), e derrubar a Bola 8 antes de limpar suas bolas verdes custa 2 Vidas!',
+        actionLabel: canAimNow ? `${uiIcon('aim_mode', 14)} MIRAR NA BOLA 8 AGORA` : undefined,
+        onAction: canAimNow
+          ? () => {
+              if (cue) {
+                this.state.aimAngle = Math.atan2(b.y - cue.y, b.x - cue.x);
+                this.updateAimSafetyHud();
+              }
+              this.hideInspector();
+            }
+          : undefined,
+      });
+      return;
+    }
+
     const mDef = BALL_MUTATIONS[b.mutation];
-    const ownerTag = b.owner === 'player' ? 'SUA BOLA' : 'BOLA DO RIVAL';
-    this.elInspector.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <strong style="color:var(--amber)">${ownerTag}: ${mDef.name.toUpperCase()}</strong>
-        <button class="btn-mini" id="insp-close">X</button>
-      </div>
-      <div style="font-size:11px;color:var(--muted);line-height:1.35">Massa: ${b.mass.toFixed(2)}x · ${mDef.desc}</div>
-    `;
-    this.elInspector.classList.add('visible');
-    document.getElementById('insp-close')?.addEventListener('click', () => this.hideInspector());
+    const isPlayer = b.owner === 'player';
+    const ownerTag = isPlayer ? 'SUA BOLA (BRILHO VERDE)' : 'BOLA DO RIVAL (BRILHO VERMELHO)';
+    const ownerColor = isPlayer ? 'var(--ok-bright)' : 'var(--danger)';
+    const canAimBall =
+      this.state.phase === 'player_aim' &&
+      cue !== undefined &&
+      (isPlayer || b.mutation === 'ghost' || this.state.isBreakShot);
+
+    const ruleImpact = isPlayer
+      ? 'Alvo legal da sua tacada! Encacapar suas bolas verdes mantem seu turno ativo e aproxima a liberacao da Bola 8.'
+      : b.mutation === 'ghost'
+      ? 'Bola do rival, mas por ser Fantasma atravessa contatos sem gerar falta de primeiro toque!'
+      : this.state.isBreakShot
+      ? 'Bola do rival (no Estouro Inicial o primeiro contato e livre, mas fora do estouro bater nela primeiro gera FALTA e tira 1 Vida!).'
+      : 'CUIDADO: acertar uma bola vermelha do rival primeiro gera FALTA (-1 Vida e Bola na Mao pro oponente)!';
+
+    this.openInspectorCard({
+      kicker: ownerTag,
+      kickerColor: ownerColor,
+      title: `${mDef.name.toUpperCase()} (BOLA #${b.num})`,
+      iconHtml: ballMutationSvg(b.mutation, 30, isPlayer ? 'player' : 'enemy'),
+      desc: `Massa fisica: ${b.mass.toFixed(2)}x · Raio: ${(b.radius / 7.2).toFixed(2)}x do padrao.`,
+      effectText: `${mDef.desc} ${ruleImpact}`,
+      actionLabel: canAimBall ? `${uiIcon('aim_mode', 14)} ALINHAR MIRA NESTA BOLA` : undefined,
+      onAction: canAimBall
+        ? () => {
+            if (cue) {
+              this.state.aimAngle = Math.atan2(b.y - cue.y, b.x - cue.x);
+              this.updateAimSafetyHud();
+            }
+            this.hideInspector();
+          }
+        : undefined,
+    });
   }
 
   private inspectTableFeature(
     feat: { kind: 'pocket'; pocket: PocketState } | { kind: 'surface'; surface: SurfaceZone }
   ): void {
-    let title = '';
-    let desc = '';
     if (feat.kind === 'pocket') {
       const pk = feat.pocket;
+      let kicker = 'CACAPA DA MOLDURA';
+      let color = 'var(--amber-bright)';
+      let title = 'CACAPA CLASSICA';
+      let desc = 'Buraco esculpido na moldura de madeira da mesa.';
+      let effect =
+        'Engole qualquer bola que entrar no raio da boca. Encacapar bola verde sua mantem seu turno; derrubar a Bola Branca causa FALTA (-1 Vida).';
+
       if (pk.lockedTurns > 0) {
-        title = `CACAPA TRANCADA (${pk.lockedTurns}T)`;
-        desc = 'Cadeado de ferro ativo: rebate qualquer bola ate destrancar.';
+        kicker = 'CACAPA BLOQUEADA POR TRUQUE';
+        color = 'var(--danger)';
+        title = `CACAPA TRANCADA (${pk.lockedTurns} TURNO${pk.lockedTurns > 1 ? 'S' : ''})`;
+        desc = 'Grade e cadeado de ferro presos na boca desta cacapa.';
+        effect =
+          'Nenhuma bola pode cair aqui! Qualquer bola que bater na boca rebate de volta para o pano ate o cadeado expirar.';
       } else if (pk.kind === 'portal') {
+        kicker = 'CACAPA MUTANTE';
+        color = 'var(--cyan)';
         title = 'CACAPA PORTAL';
-        desc = 'Teleporta a bola para o par oposto da mesa preservando embalo para dentro do pano.';
+        desc = 'Fenda espacial ligada ao outro portal desta mesa.';
+        effect =
+          'Nao elimina bolas: qualquer bola que entrar aqui e teleportada imediatamente para o portal par oposto mantendo a velocidade!';
       } else if (pk.kind === 'vortex') {
-        title = 'CACAPA VORTICE';
-        desc = 'Puxa qualquer bola proxima com gravidade forte, inclusive a branca.';
+        kicker = 'CACAPA MUTANTE';
+        color = 'var(--purple)';
+        title = 'CACAPA VORTICE GRAVITACIONAL';
+        desc = 'Redemoinho escuro na moldura com atracao gravitacional intensa.';
+        effect =
+          'Puxa fortemente a curva de qualquer bola que passar perto, facilitando encacapar bolas dificeis mas aumentando o risco de puxar a Bola Branca!';
       } else if (pk.kind === 'gold') {
-        title = 'CACAPA DOURADA';
-        desc = 'Encacapar sua bola aqui paga +$2 extras na hora.';
+        kicker = 'CACAPA BONUS';
+        color = 'var(--amber-bright)';
+        title = 'CACAPA DOURADA (+$2)';
+        desc = 'Cacapa premiada com aro de latao reluzente.';
+        effect =
+          'Cada bola aliada encacapada neste buraco paga +$2 extras na hora para gastar no Balcao Clandestino!';
       } else if (pk.kind === 'jaw') {
+        kicker = 'CACAPA MUTANTE';
+        color = 'var(--danger)';
         title = 'CACAPA MANDIBULA';
-        desc = 'Cospe para fora bolas lentas; exige pancada firme para engolir.';
+        desc = 'Boca dentada faminta que rejeita tacadas fracas.';
+        effect =
+          'Bolas lentas sao cuspidas de volta para a mesa! Exige tacada firme e veloz para vencer os dentes e encacapar.';
       } else if (pk.kind === 'boarded') {
-        title = pk.boardBroken ? 'CACAPA ARROMBADA' : 'CACAPA ENTUPIDA DE MADEIRA';
+        kicker = pk.boardBroken ? 'CACAPA ARROMBADA' : 'CACAPA ENTUPIDA';
+        color = pk.boardBroken ? 'var(--ok-bright)' : 'var(--amber)';
+        title = pk.boardBroken ? 'CACAPA ARROMBADA (ABERTA)' : 'CACAPA PREGADA COM TABUAS';
         desc = pk.boardBroken
-          ? 'As tabuas ja foram quebradas; cacapa aberta.'
-          : 'Exige uma pancada forte para quebrar as tabuas antes de aceitar bolas.';
+          ? 'As tabuas de madeira ja foram estilhacadas.'
+          : 'Boca fechada com ripas de madeira pregadas.';
+        effect = pk.boardBroken
+          ? 'Funciona agora como uma cacapa aberta normal pelo resto da partida.'
+          : 'Bloqueia bolas lentas, mas uma pancada forte quebra as tabuas de vez e reabre a cacapa!';
       }
-    } else {
-      const sz = feat.surface;
-      if (sz.kind === 'beer') {
-        title = `ZONA: ${sz.label.toUpperCase()}`;
-        desc = 'Liquido pegajoso no pano: freia drasticamente bolas normais (Bolas Fantasmas ignoram).';
-      } else if (sz.kind === 'ice') {
-        title = `ZONA: ${sz.label.toUpperCase()}`;
-        desc = 'Atrito quase zero: as bolas deslizam sem perder velocidade.';
-      } else if (sz.kind === 'sandpaper') {
-        title = `ZONA: ${sz.label.toUpperCase()}`;
-        desc = 'Lixa grossa: amplifica em 2.4x a curva lateral (efeito Masse/Swerve) da tacada.';
-      } else {
-        title = `ZONA: ${sz.label.toUpperCase()}`;
-        desc = 'Mancha escorregadia: entorta levemente a trajetoria de bolas que passam por cima.';
-      }
+
+      this.openInspectorCard({
+        kicker,
+        kickerColor: color,
+        title,
+        iconHtml: uiIcon(pk.lockedTurns > 0 ? 'warn' : 'coin', 24),
+        desc,
+        effectText: effect,
+      });
+      return;
     }
 
-    this.elInspector.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <strong style="color:var(--cyan)">${title}</strong>
-        <button class="btn-mini" id="insp-close">X</button>
-      </div>
-      <div style="font-size:11px;color:var(--muted);line-height:1.35">${desc}</div>
-    `;
-    this.elInspector.classList.add('visible');
-    document.getElementById('insp-close')?.addEventListener('click', () => this.hideInspector());
+    const sz = feat.surface;
+    let title = `MANCHA: ${sz.label.toUpperCase()}`;
+    let color = 'var(--cyan)';
+    let desc = 'Alteracao fisica sobre o feltro desta mesa.';
+    let effect = '';
+    if (sz.kind === 'beer') {
+      color = 'var(--amber-bright)';
+      desc = 'Poca umida e pegajosa de cerveja derramada no pano.';
+      effect =
+        'Multiplica o atrito por 3.4x, freando drasticamente bolas que atravessam a mancha (Bolas Fantasmas flutuam e ignoram).';
+    } else if (sz.kind === 'ice') {
+      color = 'var(--cyan)';
+      desc = 'Placa congelada sobre o pano do porao.';
+      effect =
+        'Reduz o atrito a quase zero (0.12x): qualquer bola que passar por cima desliza longe sem perder embalo!';
+    } else if (sz.kind === 'sandpaper') {
+      color = '#fb923c';
+      desc = 'Remendo aspero de lixa colado sobre o feltro.';
+      effect =
+        'Amplifica em 2.4x a aderencia do efeito lateral (swerve/curva) e efeito de puxada/seguida da Bola Branca!';
+    } else {
+      color = 'var(--purple)';
+      desc = 'Mancha escura e escorregadia de oleo de motor.';
+      effect =
+        'Desvia e entorta sutilmente a trajetoria de qualquer bola que cruze a mancha, exigindo cuidado redobrado na mira.';
+    }
+
+    this.openInspectorCard({
+      kicker: 'MANCHA / SUPERFICIE NA MESA',
+      kickerColor: color,
+      title,
+      iconHtml: uiIcon('palette', 24),
+      desc,
+      effectText: effect,
+    });
   }
 
   private applyCosmeticChalkJoke(): void {
@@ -700,6 +1173,10 @@ class SinucationGame {
 
   private bindControls(): void {
     window.addEventListener('pointerdown', () => sound.unlock(), { once: true });
+
+    this.elBtnFullscreen.addEventListener('click', () => {
+      void this.toggleFullscreenLandscape();
+    });
 
     this.elBtnSound.addEventListener('click', () => {
       const muted = sound.toggleMute();
@@ -734,6 +1211,13 @@ class SinucationGame {
       this.showDeckPeekModal();
     });
 
+    this.elBtnSpinToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.setSpinPopoverOpen(!this.spinPopoverOpen);
+    });
+    this.elBtnSpinClose.addEventListener('click', () => this.setSpinPopoverOpen(false));
+    this.elBtnSpinOk.addEventListener('click', () => this.setSpinPopoverOpen(false));
+
     this.elBtnSpinReset.addEventListener('click', () => {
       if (this.state.phase !== 'player_aim') return;
       this.state.spinTop = 0;
@@ -754,24 +1238,138 @@ class SinucationGame {
     });
 
     this.elBtnTouchMode.addEventListener('click', () => this.toggleTouchCamMode());
+    this.elBtnWalkExit.addEventListener('click', () => {
+      if (this.touchCamMode) this.toggleTouchCamMode();
+    });
+    this.elBtnWalk1P.addEventListener('click', () => {
+      const now1P = this.scene3d.toggleFirstPersonWalk();
+      this.syncWalk1PButton();
+      this.syncCameraSnapButtons();
+      this.showToast(
+        now1P
+          ? 'MODO 1ª PESSOA: USE O JOYSTICK PARA CAMINHAR PELO BOTECO!'
+          : 'CAMERA ORBITAL LIVRE ATIVA',
+        2.2
+      );
+    });
+    this.elBtnZoomIn.addEventListener('click', () => {
+      this.scene3d.zoomByFactor(0.8);
+      this.syncCameraSnapButtons();
+    });
+    this.elBtnZoomOut.addEventListener('click', () => {
+      this.scene3d.zoomByFactor(1.24);
+      this.syncCameraSnapButtons();
+    });
+
+    // Virtual Analog Thumbstick (#walk-pad) for walking freely across the table & dive bar on mobile
+    let walkPointerId: number | null = null;
+    const updateWalkStick = (e: PointerEvent) => {
+      const r = this.scene3d.elementRectLocal(this.elWalkPad);
+      const p = this.scene3d.clientToLocal(e.clientX, e.clientY);
+      const maxR = Math.max(18, r.width * 0.34);
+      let dx = (p.x - r.cx) / maxR;
+      let dy = (p.y - r.cy) / maxR;
+      const mag = Math.hypot(dx, dy);
+      if (mag > 1) {
+        dx /= mag;
+        dy /= mag;
+      }
+      this.walkStickX = dx;
+      this.walkStickY = -dy;
+      this.elWalkKnob.style.left = `${50 + dx * 32}%`;
+      this.elWalkKnob.style.top = `${50 + dy * 32}%`;
+    };
+    const resetWalkStick = (e?: PointerEvent) => {
+      if (e && walkPointerId !== null && e.pointerId !== walkPointerId) return;
+      walkPointerId = null;
+      this.walkStickX = 0;
+      this.walkStickY = 0;
+      this.elWalkKnob.style.left = '50%';
+      this.elWalkKnob.style.top = '50%';
+    };
+    this.elWalkPad.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      walkPointerId = e.pointerId;
+      this.elWalkPad.setPointerCapture(e.pointerId);
+      updateWalkStick(e);
+    });
+    this.elWalkPad.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== walkPointerId) return;
+      e.stopPropagation();
+      updateWalkStick(e);
+    });
+    this.elWalkPad.addEventListener('pointerup', resetWalkStick);
+    this.elWalkPad.addEventListener('pointercancel', resetWalkStick);
+
     this.elBtnSnap45.addEventListener('click', () => {
       this.scene3d.snapCamera45();
+      this.syncWalk1PButton();
       this.syncCameraSnapButtons();
     });
     this.elBtnSnapCue.addEventListener('click', () => {
       const cue = this.state.balls.find((b) => b.owner === 'cue' && !b.pocketed);
       this.scene3d.snapCameraCue(this.state.aimAngle, cue);
+      this.syncWalk1PButton();
       this.syncCameraSnapButtons();
     });
     this.elBtnSnapTop.addEventListener('click', () => {
       this.scene3d.snapCameraTop();
+      this.syncWalk1PButton();
       this.syncCameraSnapButtons();
     });
+    this.elBtnSnapWest.addEventListener('click', () => {
+      this.scene3d.snapCameraSide('west');
+      this.syncWalk1PButton();
+      this.syncCameraSnapButtons();
+    });
+    this.elBtnSnapNorth.addEventListener('click', () => {
+      this.scene3d.snapCameraSide('north');
+      this.syncWalk1PButton();
+      this.syncCameraSnapButtons();
+    });
+    this.elBtnSnapEast.addEventListener('click', () => {
+      this.scene3d.snapCameraSide('east');
+      this.syncWalk1PButton();
+      this.syncCameraSnapButtons();
+    });
+    this.elBtnOrbitLeft.addEventListener('click', () => {
+      this.scene3d.orbitStepSmooth(-Math.PI / 4);
+      this.syncCameraSnapButtons();
+    });
+    this.elBtnOrbitRight.addEventListener('click', () => {
+      this.scene3d.orbitStepSmooth(Math.PI / 4);
+      this.syncCameraSnapButtons();
+    });
+    this.elBtnSnapBar.addEventListener('click', () => {
+      const spot = this.scene3d.snapCameraBotecoTour();
+      this.syncWalk1PButton();
+      this.syncCameraSnapButtons();
+      this.showToast(`CAMERA BOTECO: ${spot}`, 1.9);
+    });
 
-    this.elBtnCue.addEventListener('click', () => this.cycleCue());
+    this.elInspector.addEventListener('pointerdown', (e) => e.stopPropagation());
 
-    // 1. Canvas Pointer: Interactive Corner Chalk, Ball-in-Hand drag, Padlock select, or Angry Birds Slingshot Cue Position & Pull!
+    this.elVsPlayerCard.addEventListener('click', () => {
+      if (this.state.phase === 'title') return;
+      this.inspectPlayerStatusHud();
+    });
+    document.getElementById('vs-center')?.addEventListener('click', () => {
+      if (this.state.phase === 'title') return;
+      this.inspectCurrentTableHud();
+    });
+    this.elVsEnemyCard.addEventListener('click', (e) => {
+      if (this.state.phase === 'title') return;
+      if ((e.target as HTMLElement).closest('.top-util-btns')) return;
+      this.inspectOpponentDossier();
+    });
+
+    this.elBtnCue.addEventListener('click', () => this.inspectActiveCueCard());
+
+    // 1. Canvas Pointer: 2-Finger Pinch/Pan, 1-Finger Free Look/Orbit (in CAM mode or outside table), Chalk/Tricks, Ball-in-Hand, and Angry Birds Slingshot!
     let aimingPointerId: number | null = null;
+    let camLookPointerId: number | null = null;
+    let lastLookX = 0;
+    let lastLookY = 0;
     let draggingCueBall = false;
     let slingshotActive = false;
     let slingshotCancelled = false;
@@ -779,24 +1377,54 @@ class SinucationGame {
     let lastAimClientX = 0;
     let downClientX = 0;
     let downClientY = 0;
+    let downRawClientX = 0;
+    let downRawClientY = 0;
     let downAimAngle = 0;
     let pointerTravel = 0;
-    const activePointerIds = new Set<number>();
+    let holdInspectTimer: number | null = null;
+    let holdInspectFired = false;
+    const canvasPointers = new Map<number, { x: number; y: number }>();
+    let pinchLastDist = 0;
+    let pinchLastMidX = 0;
+    let pinchLastMidY = 0;
+
+    const clearHoldInspectTimer = () => {
+      if (holdInspectTimer !== null) {
+        clearTimeout(holdInspectTimer);
+        holdInspectTimer = null;
+      }
+    };
+
+    const syncPinchBaseline = () => {
+      const pts = Array.from(canvasPointers.values());
+      if (pts.length >= 2) {
+        pinchLastDist = Math.max(8, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        pinchLastMidX = (pts[0].x + pts[1].x) * 0.5;
+        pinchLastMidY = (pts[0].y + pts[1].y) * 0.5;
+      }
+    };
 
     const releaseCanvasDragState = () => {
-      activePointerIds.clear();
+      clearHoldInspectTimer();
+      holdInspectFired = false;
+      canvasPointers.clear();
       aimingPointerId = null;
+      camLookPointerId = null;
       draggingCueBall = false;
       slingshotActive = false;
       slingshotCancelled = false;
+      resetWalkStick();
       this.syncPowerUi(0, false);
-      this.scene3d.controls.enabled = true;
+      this.scene3d.controls.enabled = !this.scene3d.walkFirstPerson;
     };
 
     window.addEventListener('blur', releaseCanvasDragState);
 
     this.scene3d.canvas.addEventListener('pointerdown', (e) => {
       this.hideInspector();
+      if (this.spinPopoverOpen) {
+        this.setSpinPopoverOpen(false);
+      }
 
       // Right-click cancels active Slingshot pull, Spacebar charging, or Padlock selection!
       if (e.button === 2) {
@@ -814,27 +1442,96 @@ class SinucationGame {
         }
         if (this.state.phase === 'selecting_pocket') {
           this.cancelPocketSelection();
+        } else if (this.state.phase === 'selecting_stain') {
+          this.finishStainSelection(true);
         }
+        return;
       }
 
-      activePointerIds.add(e.pointerId);
-      if (activePointerIds.size >= 2) {
+      const locDown = this.scene3d.clientToLocal(e.clientX, e.clientY);
+      canvasPointers.set(e.pointerId, { x: locDown.x, y: locDown.y });
+      if (canvasPointers.size >= 2) {
+        clearHoldInspectTimer();
         if (draggingCueBall) {
           draggingCueBall = false;
-          this.scene3d.controls.enabled = true;
+          this.scene3d.controls.enabled = !this.scene3d.walkFirstPerson;
         }
         if (slingshotActive) {
           slingshotActive = false;
           this.syncPowerUi(0, false);
         }
         aimingPointerId = null;
+        camLookPointerId = null;
+        syncPinchBaseline();
         return;
       }
 
-      downClientX = e.clientX;
-      downClientY = e.clientY;
+      downClientX = locDown.x;
+      downClientY = locDown.y;
+      downRawClientX = e.clientX;
+      downRawClientY = e.clientY;
       downAimAngle = this.state.aimAngle;
       pointerTravel = 0;
+      holdInspectFired = false;
+      clearHoldInspectTimer();
+
+      if (this.state.phase === 'selecting_stain' && e.button === 0) {
+        const pt = this.scene3d.screenToTable(e.clientX, e.clientY);
+        if (pt && pointInPolygon(pt[0], pt[1], this.state.tableDef.polygon)) {
+          // Check if user tapped an existing stain to wipe it clean!
+          const hitIdx = this.state.surfaces.findIndex((sz) => {
+            const nx = (pt[0] - sz.x) / (sz.rx + 8);
+            const ny = (pt[1] - sz.y) / (sz.ry + 8);
+            return nx * nx + ny * ny <= 1.0;
+          });
+          this.consumePendingStainTrickIfNeeded();
+          if (hitIdx >= 0) {
+            const old = this.state.surfaces[hitIdx];
+            this.state.surfaces.splice(hitIdx, 1);
+            this.scene3d.rebuildSurfaces(this.state.surfaces);
+            this.scene3d.spawnBurst(old.x, old.y, '#e2e8f0', 14);
+            this.spawnCallout(old.x, old.y, 'MANCHA LIMPA!', '#e2e8f0');
+            this.showToast('MANCHA REMOVIDA! TOQUE EM OUTRO PONTO P/ POR MANCHA OU CONCLUA ABAIXO', 2.4);
+            this.updateHud();
+          } else {
+            const labelMap: Record<SurfaceKind, string> = {
+              beer: 'CERVEJA',
+              oil: 'OLEO',
+              ice: 'GELO',
+              sandpaper: 'LIXA',
+            };
+            const colMap: Record<SurfaceKind, string> = {
+              beer: '#f59e0b',
+              oil: '#c084fc',
+              ice: '#22d3ee',
+              sandpaper: '#fb923c',
+            };
+            this.state.surfaces.push({
+              kind: this.pendingStainKind,
+              x: pt[0],
+              y: pt[1],
+              rx: 66,
+              ry: 40,
+              label: labelMap[this.pendingStainKind],
+            });
+            this.scene3d.rebuildSurfaces(this.state.surfaces);
+            this.scene3d.spawnBurst(pt[0], pt[1], colMap[this.pendingStainKind], 16);
+            this.spawnCallout(
+              pt[0],
+              pt[1],
+              `+${labelMap[this.pendingStainKind]}!`,
+              colMap[this.pendingStainKind]
+            );
+            this.state.phase = 'player_aim';
+            this.pendingStainSlotIdx = -1;
+            this.pendingStainConsumed = false;
+            this.updateHud();
+          }
+        } else {
+          this.showToast('TOQUE DENTRO DO PANO DA MESA PARA LIMPAR OU COLOCAR MANCHA', 1.8);
+        }
+        return;
+      }
 
       if (this.state.phase === 'selecting_pocket' && e.button === 0) {
         const pk = this.scene3d.findClosestPocketAtScreen(
@@ -858,18 +1555,19 @@ class SinucationGame {
       if (e.button === 0 && this.state.phase === 'player_aim') {
         // Priority A: Interactive Chalk Cube on the front-left corner of the table moldura!
         if (this.scene3d.isInteractiveChalkAtScreen(e.clientX, e.clientY)) {
-          this.applyCosmeticChalkJoke();
+          this.inspectSceneHit({ kind: 'chalk' });
           return;
         }
 
         // Priority A2: Upright 3D Trick Props standing on the table moldura (Green = Yours, Red = Opponent's)!
         const hitTrick = this.scene3d.findTrickPropAtScreen(e.clientX, e.clientY);
         if (hitTrick) {
-          if (hitTrick.actor === 'player') {
-            this.inspectSabotageSlot(hitTrick.index);
-          } else {
-            this.inspectEnemyTrickOnRail(hitTrick.id);
-          }
+          this.inspectSceneHit({
+            kind: 'trick',
+            actor: hitTrick.actor,
+            index: hitTrick.index,
+            id: hitTrick.id,
+          });
           return;
         }
 
@@ -885,10 +1583,46 @@ class SinucationGame {
           return;
         }
 
-        // Priority C: Click to position the Cue Stick, and Press + Drag to stretch Slingshot like Angry Birds!
+        // Start mobile Press-and-Hold (340ms) inspector timer for ANY 3D element (ball, stain, pocket, pin, rail, rival, prop)!
+        holdInspectTimer = window.setTimeout(() => {
+          holdInspectTimer = null;
+          if (pointerTravel >= 10 || canvasPointers.size !== 1 || draggingCueBall) return;
+          const hit = this.scene3d.findInspectableAtScreen(
+            downRawClientX,
+            downRawClientY,
+            this.state
+          );
+          if (hit) {
+            holdInspectFired = true;
+            slingshotCancelled = true;
+            slingshotActive = false;
+            aimingPointerId = null;
+            camLookPointerId = null;
+            this.syncPowerUi(0, false);
+            this.state.aimAngle = downAimAngle;
+            this.updateAimSafetyHud();
+            this.inspectSceneHit(hit);
+          }
+        }, 340);
+
+        // Priority C1: Free Camera / Walk Mode OR Touching outside the table in the boteco background -> 1-finger 360° Free Look / Orbit!
+        const outsideTableInAim =
+          !this.touchCamMode &&
+          this.scene3d.activeSnap !== 'cue' &&
+          !this.scene3d.isPointNearTableOrCue(e.clientX, e.clientY, cue);
+        if (this.touchCamMode || this.scene3d.walkFirstPerson || outsideTableInAim) {
+          if (e.pointerType === 'touch' || this.scene3d.walkFirstPerson || outsideTableInAim) {
+            camLookPointerId = e.pointerId;
+            lastLookX = locDown.x;
+            lastLookY = locDown.y;
+            return;
+          }
+        }
+
+        // Priority C2: Click on/near table to position the Cue Stick, and Press + Drag to stretch Slingshot like Angry Birds!
         if (!this.touchCamMode && cue) {
           aimingPointerId = e.pointerId;
-          lastAimClientX = e.clientX;
+          lastAimClientX = locDown.x;
           draggingCueBall = false;
           slingshotActive = true;
           slingshotCancelled = false;
@@ -908,14 +1642,40 @@ class SinucationGame {
             slingshotStartCueDist = 0;
           }
         }
+        return;
+      }
+
+      // During ball simulation or opponent's turn, hold/tap also inspects any element while drag orbits!
+      if (e.button === 0) {
+        holdInspectTimer = window.setTimeout(() => {
+          holdInspectTimer = null;
+          if (pointerTravel >= 10 || canvasPointers.size !== 1) return;
+          const hit = this.scene3d.findInspectableAtScreen(
+            downRawClientX,
+            downRawClientY,
+            this.state
+          );
+          if (hit) {
+            holdInspectFired = true;
+            camLookPointerId = null;
+            this.inspectSceneHit(hit);
+          }
+        }, 340);
+      }
+      if (e.button === 0 && (e.pointerType === 'touch' || this.touchCamMode || this.scene3d.walkFirstPerson)) {
+        camLookPointerId = e.pointerId;
+        lastLookX = locDown.x;
+        lastLookY = locDown.y;
       }
     });
 
     window.addEventListener('pointermove', (e) => {
       this.syncCameraSnapButtons();
+      const locMove = this.scene3d.clientToLocal(e.clientX, e.clientY);
       if (
         this.state.phase === 'player_aim' &&
         aimingPointerId === null &&
+        camLookPointerId === null &&
         e.target === this.scene3d.canvas
       ) {
         const overInteractive =
@@ -924,20 +1684,67 @@ class SinucationGame {
         this.scene3d.canvas.style.cursor = overInteractive ? 'pointer' : 'grab';
       }
 
-      if (e.pointerType === 'mouse' && (e.buttons & 1) === 0 && aimingPointerId !== null) {
+      if (
+        e.pointerType === 'mouse' &&
+        (e.buttons & 1) === 0 &&
+        (aimingPointerId !== null || camLookPointerId !== null)
+      ) {
         releaseCanvasDragState();
         return;
       }
-      if (activePointerIds.has(e.pointerId)) {
+
+      if (canvasPointers.has(e.pointerId)) {
+        canvasPointers.set(e.pointerId, { x: locMove.x, y: locMove.y });
         pointerTravel = Math.max(
           pointerTravel,
-          Math.hypot(e.clientX - downClientX, e.clientY - downClientY)
+          Math.hypot(locMove.x - downClientX, locMove.y - downClientY)
         );
+        if (pointerTravel >= 10) {
+          clearHoldInspectTimer();
+        }
+      }
+
+      // Two-Finger Touch Gesture anywhere on canvas: Pinch to Zoom + 2-Finger Drag to Move/Pan!
+      if (canvasPointers.size >= 2 && canvasPointers.has(e.pointerId)) {
+        const pts = Array.from(canvasPointers.values());
+        const dist = Math.max(8, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const midX = (pts[0].x + pts[1].x) * 0.5;
+        const midY = (pts[0].y + pts[1].y) * 0.5;
+
+        if (pinchLastDist > 0) {
+          const ratio = pinchLastDist / dist;
+          if (Math.abs(ratio - 1) > 0.004) {
+            this.scene3d.zoomByFactor(Math.max(0.88, Math.min(1.14, ratio)));
+          }
+          const dMidX = midX - pinchLastMidX;
+          const dMidY = midY - pinchLastMidY;
+          if (Math.hypot(dMidX, dMidY) > 0.4) {
+            this.scene3d.panBy(-dMidX * 1.15, dMidY * 1.15);
+          }
+          this.syncCameraSnapButtons();
+        }
+        pinchLastDist = dist;
+        pinchLastMidX = midX;
+        pinchLastMidY = midY;
+        return;
+      }
+
+      // One-Finger Free Camera Look / Orbit!
+      if (camLookPointerId === e.pointerId && canvasPointers.size === 1) {
+        const dx = locMove.x - lastLookX;
+        const dy = locMove.y - lastLookY;
+        lastLookX = locMove.x;
+        lastLookY = locMove.y;
+        if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
+          this.scene3d.lookOrOrbitByScreenDelta(dx, dy);
+          this.syncCameraSnapButtons();
+        }
+        return;
       }
 
       if (
         aimingPointerId === e.pointerId &&
-        activePointerIds.size === 1 &&
+        canvasPointers.size === 1 &&
         this.state.phase === 'player_aim'
       ) {
         if (draggingCueBall && this.state.ballInHand) {
@@ -979,10 +1786,10 @@ class SinucationGame {
         if (slingshotActive && !slingshotCancelled && !this.touchCamMode) {
           if (this.scene3d.activeSnap === 'cue') {
             // Behind-cue camera: horizontal drag steers angle, downward pull stretches slingshot!
-            const dx = e.clientX - lastAimClientX;
-            lastAimClientX = e.clientX;
+            const dx = locMove.x - lastAimClientX;
+            lastAimClientX = locMove.x;
             this.state.aimAngle += dx * 0.0042;
-            const pullPx = e.clientY - downClientY;
+            const pullPx = locMove.y - downClientY;
             const norm = Math.max(0, Math.min(1, (pullPx - 10) / 135));
             this.syncPowerUi(norm, false);
           } else {
@@ -1007,17 +1814,28 @@ class SinucationGame {
     });
 
     const endAimPointer = (e: PointerEvent) => {
-      const wasTracked = activePointerIds.has(e.pointerId) || aimingPointerId === e.pointerId;
+      const wasTracked =
+        canvasPointers.has(e.pointerId) ||
+        aimingPointerId === e.pointerId ||
+        camLookPointerId === e.pointerId;
       if (!wasTracked) return;
 
+      clearHoldInspectTimer();
+      const alreadyInspectedOnHold = holdInspectFired;
+      holdInspectFired = false;
+
       const wasQuickTap =
+        !alreadyInspectedOnHold &&
         e.type === 'pointerup' &&
         e.button === 0 &&
-        pointerTravel < 7 &&
+        pointerTravel < 10 &&
         !draggingCueBall &&
-        this.state.phase === 'player_aim';
+        this.state.phase !== 'selecting_pocket' &&
+        this.state.phase !== 'selecting_stain' &&
+        this.state.phase !== 'title';
 
       const shouldFireSlingshot =
+        !alreadyInspectedOnHold &&
         e.type === 'pointerup' &&
         e.button === 0 &&
         slingshotActive &&
@@ -1028,14 +1846,24 @@ class SinucationGame {
         this.state.phase === 'player_aim';
       const shotPower = this.state.pullPower;
 
-      activePointerIds.delete(e.pointerId);
+      canvasPointers.delete(e.pointerId);
+      if (canvasPointers.size >= 2) {
+        syncPinchBaseline();
+      } else {
+        pinchLastDist = 0;
+      }
+
+      if (camLookPointerId === e.pointerId) {
+        camLookPointerId = null;
+      }
+
       if (aimingPointerId === e.pointerId) {
         aimingPointerId = null;
         slingshotActive = false;
         slingshotCancelled = false;
         if (draggingCueBall) {
           draggingCueBall = false;
-          this.scene3d.controls.enabled = true;
+          this.scene3d.controls.enabled = !this.scene3d.walkFirstPerson;
         }
       }
 
@@ -1047,19 +1875,13 @@ class SinucationGame {
       }
 
       if (wasQuickTap && e.target === this.scene3d.canvas) {
-        const pt = this.scene3d.screenToTable(e.clientX, e.clientY);
-        const tappedBall =
-          pt !== null &&
-          this.state.balls.some(
-            (b) => !b.pocketed && Math.hypot(b.x - pt[0], b.y - pt[1]) <= b.radius * 1.65
-          );
-        if (!tappedBall) {
-          const feat = this.scene3d.findSurfaceOrPocketAtScreen(e.clientX, e.clientY, this.state);
-          if (feat) {
+        const hit = this.scene3d.findInspectableAtScreen(e.clientX, e.clientY, this.state);
+        if (hit) {
+          if (this.state.phase === 'player_aim') {
             this.state.aimAngle = downAimAngle;
             this.updateAimSafetyHud();
-            this.inspectTableFeature(feat);
           }
+          this.inspectSceneHit(hit);
         }
       }
     };
@@ -1072,13 +1894,14 @@ class SinucationGame {
     this.elFineWheel.addEventListener('pointerdown', (e) => {
       if (this.state.phase !== 'player_aim') return;
       fineActive = true;
-      fineLastY = e.clientY;
+      fineLastY = this.scene3d.clientToLocal(e.clientX, e.clientY).y;
       this.elFineWheel.setPointerCapture(e.pointerId);
     });
     this.elFineWheel.addEventListener('pointermove', (e) => {
       if (!fineActive || this.state.phase !== 'player_aim') return;
-      const dy = e.clientY - fineLastY;
-      fineLastY = e.clientY;
+      const ly = this.scene3d.clientToLocal(e.clientX, e.clientY).y;
+      const dy = ly - fineLastY;
+      fineLastY = ly;
       this.state.aimAngle += dy * 0.0024;
       this.updateAimSafetyHud();
     });
@@ -1091,12 +1914,11 @@ class SinucationGame {
     // 3. Spin Pad
     let spinActive = false;
     const updateSpinFromEvent = (e: PointerEvent) => {
-      const rect = this.elSpinPad.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const maxR = rect.width * 0.42;
-      let dx = (e.clientX - cx) / maxR;
-      let dy = (e.clientY - cy) / maxR;
+      const r = this.scene3d.elementRectLocal(this.elSpinPad);
+      const p = this.scene3d.clientToLocal(e.clientX, e.clientY);
+      const maxR = Math.max(14, r.width * 0.42);
+      let dx = (p.x - r.cx) / maxR;
+      let dy = (p.y - r.cy) / maxR;
       const mag = Math.hypot(dx, dy);
       if (mag > 1) {
         dx /= mag;
@@ -1132,10 +1954,10 @@ class SinucationGame {
     let pullingCue = false;
     let pullCancelled = false;
     const updatePullFromEvent = (e: PointerEvent) => {
-      const rect = this.elPowerTrack.getBoundingClientRect();
-      const centerTrackX = rect.left + rect.width / 2;
-      pullCancelled = Math.abs(e.clientX - centerTrackX) > 54;
-      const norm = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
+      const r = this.scene3d.elementRectLocal(this.elPowerTrack);
+      const p = this.scene3d.clientToLocal(e.clientX, e.clientY);
+      pullCancelled = Math.abs(p.x - r.cx) > 54;
+      const norm = Math.max(0, Math.min(1, (p.y - r.top) / Math.max(1, r.height)));
       this.syncPowerUi(pullCancelled ? 0 : norm, pullCancelled);
     };
 
@@ -1194,6 +2016,8 @@ class SinucationGame {
           this.showToast('TACADA CANCELADA', 1.1);
         } else if (this.state.phase === 'selecting_pocket') {
           this.cancelPocketSelection();
+        } else if (this.state.phase === 'selecting_stain') {
+          this.finishStainSelection(true);
         } else if (this.elInspector.classList.contains('visible')) {
           this.hideInspector();
         } else if (this.state.phase === 'player_aim') {
@@ -1242,6 +2066,50 @@ class SinucationGame {
     }
   }
 
+  private consumePendingStainTrickIfNeeded(): void {
+    if (this.pendingStainConsumed) return;
+    this.pendingStainConsumed = true;
+    sound.playSabotage('pano_mancha');
+    this.state.stats.sabotagesUsed++;
+    const idx =
+      this.pendingStainSlotIdx >= 0 &&
+      this.state.playerItems[this.pendingStainSlotIdx] === 'pano_mancha'
+        ? this.pendingStainSlotIdx
+        : this.state.playerItems.indexOf('pano_mancha');
+    if (idx >= 0) {
+      this.scene3d.triggerTrickUse3D('player', idx, 'pano_mancha');
+      this.queueTrickShowcase('player', 'use', 'pano_mancha');
+      this.state.playerItems.splice(idx, 1);
+    }
+  }
+
+  private wipeAllTableStainsNow(): void {
+    if (this.state.surfaces.length === 0) {
+      this.showToast('O PANO JA ESTA SEM MANCHAS! TOQUE NA MESA PARA COLOCAR UMA', 1.8);
+      return;
+    }
+    this.consumePendingStainTrickIfNeeded();
+    for (const sz of this.state.surfaces) {
+      this.scene3d.spawnBurst(sz.x, sz.y, '#e2e8f0', 12);
+    }
+    this.state.surfaces = [];
+    this.scene3d.rebuildSurfaces(this.state.surfaces);
+    this.showToast('PANO LIMPO! AGORA TOQUE NA MESA P/ DERRAMAR NOVA MANCHA OU CLIQUE PRONTO', 2.6);
+    this.updateHud();
+  }
+
+  private finishStainSelection(cancelledIfUnused = false): void {
+    if (this.state.phase !== 'selecting_stain') return;
+    const unused = !this.pendingStainConsumed;
+    this.state.phase = 'player_aim';
+    this.pendingStainSlotIdx = -1;
+    this.pendingStainConsumed = false;
+    if (unused && cancelledIfUnused) {
+      this.showToast('PANO E COPO GUARDADO DE VOLTA NA BANDEJA', 1.4);
+    }
+    this.updateHud();
+  }
+
   private aimAtScreenPoint(clientX: number, clientY: number): void {
     const cue = this.state.balls.find((b) => b.owner === 'cue' && !b.pocketed);
     if (!cue) return;
@@ -1257,16 +2125,26 @@ class SinucationGame {
 
   public toggleTouchCamMode(): void {
     this.touchCamMode = !this.touchCamMode;
+    if (!this.touchCamMode && this.scene3d.walkFirstPerson) {
+      this.scene3d.snapCamera45();
+    }
     this.scene3d.setTouchCameraMode(this.touchCamMode);
+    this.walkStickX = 0;
+    this.walkStickY = 0;
+    this.elWalkKnob.style.left = '50%';
+    this.elWalkKnob.style.top = '50%';
+    this.elWalkHud.classList.toggle('visible', this.touchCamMode);
+    this.syncWalk1PButton();
+    this.syncCameraSnapButtons();
     this.elBtnTouchMode.innerHTML = this.touchCamMode
-      ? `${uiIcon('cam_mode', 14)}<span>CAM</span>`
-      : `${uiIcon('aim_mode', 14)}<span>MIRA</span>`;
+      ? `${uiIcon('aim_mode', 13)}<span>SAIR CAM</span>`
+      : `${uiIcon('walk', 14)}<span>ANDAR/CAM</span>`;
     this.elBtnTouchMode.classList.toggle('active-mode', this.touchCamMode);
     this.showToast(
       this.touchCamMode
-        ? 'ARRASTE 1 DEDO: GIRAR E INCLINAR CAMERA'
-        : 'ARRASTE 1 DEDO: MIRAR TACO (2 DEDOS: CAMERA)',
-      1.6
+        ? 'CAMERA LIVRE: JOYSTICK CAMINHA PELO BAR E 1 DEDO GIRA 360°'
+        : 'MODO MIRA ATIVO (ARRASTE FORA DA MESA OU 2 DEDOS MOVE CAMERA)',
+      2.4
     );
   }
 
@@ -1275,6 +2153,10 @@ class SinucationGame {
     this.elBtnSnap45.classList.toggle('active-snap', s === '45');
     this.elBtnSnapCue.classList.toggle('active-snap', s === 'cue');
     this.elBtnSnapTop.classList.toggle('active-snap', s === 'top');
+    this.elBtnSnapWest.classList.toggle('active-snap', s === 'west');
+    this.elBtnSnapNorth.classList.toggle('active-snap', s === 'north');
+    this.elBtnSnapEast.classList.toggle('active-snap', s === 'east');
+    this.elBtnSnapBar.classList.toggle('active-snap', s === 'bar');
   }
 
   private cycleCue(): void {
@@ -1294,8 +2176,29 @@ class SinucationGame {
     const yPct = 50 - this.state.spinTop * 38;
     this.elSpinDot.style.left = `${xPct}%`;
     this.elSpinDot.style.top = `${yPct}%`;
+    this.elSpinMiniDot.style.left = `${50 + this.state.spinSide * 34}%`;
+    this.elSpinMiniDot.style.top = `${50 - this.state.spinTop * 34}%`;
     const hasSpin = Math.hypot(this.state.spinSide, this.state.spinTop) > 0.04;
     this.elBtnSpinReset.classList.toggle('active', hasSpin);
+    this.elBtnSpinToggle.classList.toggle('has-spin', hasSpin);
+    this.elSpinToggleLabel.textContent = hasSpin ? 'EFEITO*' : 'EFEITO';
+
+    if (!hasSpin) {
+      this.elSpinReadout.textContent = 'CENTRO (SEM EFEITO)';
+    } else {
+      const parts: string[] = [];
+      if (Math.abs(this.state.spinTop) > 0.08) {
+        parts.push(
+          `${this.state.spinTop > 0 ? 'TOPO' : 'PUXADA'} ${Math.round(Math.abs(this.state.spinTop) * 100)}%`
+        );
+      }
+      if (Math.abs(this.state.spinSide) > 0.08) {
+        parts.push(
+          `${this.state.spinSide > 0 ? 'DIR' : 'ESQ'} ${Math.round(Math.abs(this.state.spinSide) * 100)}%`
+        );
+      }
+      this.elSpinReadout.textContent = parts.join(' · ') || 'EFEITO LEVE';
+    }
     this.updateAimSafetyHud();
   }
 
@@ -1322,9 +2225,12 @@ class SinucationGame {
     const finalAngle = this.state.aimAngle + jitterOffset;
 
     const rawSpeed = (172 + powerNorm * 980) * cueDef.powerMult * mods.powerMult;
-    const baseSpeed = Math.min(1620, rawSpeed);
+    const maxSpeedCap = mods.superPower ? 2680 : 1620;
+    const baseSpeed = Math.min(maxSpeedCap, rawSpeed);
 
-    cueBall.mass = cueDef.cueMassMult;
+    cueBall.mass = cueDef.cueMassMult * (mods.superPower ? 1.45 : 1.0);
+    cueBall.ghostPassLeft = mods.ghostCuePass ? 1 : 0;
+    cueBall.ghostPhasedBallId = -1;
     cueBall.vx = Math.cos(finalAngle) * baseSpeed;
     cueBall.vy = Math.sin(finalAngle) * baseSpeed;
     cueBall.spinTop = this.state.spinTop * cueDef.spinMult;
@@ -1340,6 +2246,33 @@ class SinucationGame {
     }
 
     for (const b of this.state.balls) b.railBounces = 0;
+
+    if (mods.superPower) {
+      this.scene3d.spawnBurst(cueBall.x, cueBall.y, '#ff4500', 22);
+      this.hitstopTimer = 0.06;
+      this.scene3d.addShake(9.5, true);
+    }
+
+    // Branca Tripla: multiplies the Cue Ball into 3 balls in a fan spread on this shot!
+    if (mods.multiCue) {
+      let nextId = Math.max(0, ...this.state.balls.map((b) => b.id)) + 1;
+      for (const spreadRad of [-0.145, 0.145]) {
+        const cAng = finalAngle + spreadRad;
+        const clone = createBall(nextId++, 0, 'cue', 'classic', cueBall.x, cueBall.y);
+        clone.isTempCueClone = true;
+        clone.mass = cueBall.mass;
+        clone.ghostPassLeft = mods.ghostCuePass ? 1 : 0;
+        clone.ghostPhasedBallId = -1;
+        clone.vx = Math.cos(cAng) * (baseSpeed * 0.96);
+        clone.vy = Math.sin(cAng) * (baseSpeed * 0.96);
+        clone.spinTop = cueBall.spinTop;
+        clone.spinSide = cueBall.spinSide;
+        clone.swerve = cueBall.swerve;
+        this.state.balls.push(clone);
+      }
+      this.scene3d.spawnBurst(cueBall.x, cueBall.y, '#38bdf8', 18);
+      this.scene3d.syncBalls(this.state.balls, false);
+    }
 
     if (cueDef.shotgunPulse) {
       this.scene3d.spawnBurst(cueBall.x, cueBall.y, '#f59e0b', 12);
@@ -1368,7 +2301,8 @@ class SinucationGame {
 
     this.activeReport = createShotReport();
     this.simElapsed = 0;
-    this.scene3d.controls.enabled = true;
+    this.setSpinPopoverOpen(false);
+    this.scene3d.controls.enabled = !this.scene3d.walkFirstPerson;
     this.state.phase = 'simulating';
     this.hideInspector();
     this.updateHud();
@@ -1518,6 +2452,88 @@ class SinucationGame {
     } else if (itemId === 'magnet_pulse') {
       myMods.magnetPull += 1.0;
       this.showToast('IMA ATIVO: CACAPAS PUXAM SUAS BOLAS NESTA TACADA!', 2.0);
+    } else if (itemId === 'super_potencia') {
+      myMods.superPower = true;
+      myMods.powerMult *= 2.35;
+      const cue = this.state.balls.find((b) => b.owner === 'cue' && !b.pocketed);
+      if (cue) this.scene3d.spawnBurst(cue.x, cue.y, '#ff4500', 16);
+      this.showToast('COICE DO CAPETA: POTENCIA SOBRENATURAL (2.35X) NESTA TACADA!', 2.4);
+    } else if (itemId === 'clone_branca') {
+      myMods.multiCue = true;
+      const cue = this.state.balls.find((b) => b.owner === 'cue' && !b.pocketed);
+      if (cue) this.scene3d.spawnBurst(cue.x, cue.y, '#38bdf8', 16);
+      this.showToast('BRANCA TRIPLA PRONTA: A BRANCA VAI SE MULTIPLICAR EM 3 NO TIRO!', 2.4);
+    } else if (itemId === 'mao_boba') {
+      this.state.ballInHand = true;
+      const cue = this.state.balls.find((b) => b.owner === 'cue' && !b.pocketed);
+      if (cue) {
+        this.scene3d.spawnBurst(cue.x, cue.y, '#22d3ee', 16);
+        this.spawnCallout(cue.x, cue.y, 'BOLA NA MAO!', '#22d3ee');
+      }
+      this.showToast('MAO BOBA: ARRASTE A BOLA BRANCA PARA QUALQUER PONTO LIVRE!', 2.4);
+    } else if (itemId === 'passe_fantasma') {
+      myMods.ghostCuePass = true;
+      const cue = this.state.balls.find((b) => b.owner === 'cue' && !b.pocketed);
+      if (cue) {
+        cue.ghostPassLeft = 1;
+        cue.ghostPhasedBallId = -1;
+        this.scene3d.spawnBurst(cue.x, cue.y, '#6ee7b7', 16);
+        this.scene3d.syncBalls(this.state.balls, false);
+      }
+      this.showToast('PASSE FANTASMA: A BRANCA VAI ATRAVESSAR A 1ª BOLA QUE ENCOSTAR!', 2.5);
+    } else if (itemId === 'bola_extra_rival') {
+      const targetOwner = actor === 'player' ? 'enemy' : 'player';
+      const nextId = Math.max(0, ...this.state.balls.map((b) => b.id)) + 1;
+      const nextNum =
+        this.state.balls.filter((b) => b.owner === targetOwner).length +
+        (targetOwner === 'enemy' ? 9 : 1);
+      const spot = findSafeSpotNear(
+        this.state.tableDef.rackCenter[0] * 0.52,
+        (Math.random() - 0.5) * 90,
+        this.state.tableDef,
+        this.state.balls,
+        this.state.pockets,
+        targetOwner,
+        18
+      ) ?? [35, 0];
+      const extraBall = createBall(nextId, nextNum, targetOwner, 'classic', spot[0], spot[1]);
+      this.state.balls.push(extraBall);
+      this.scene3d.syncBalls(this.state.balls, false);
+      this.scene3d.spawnBurst(
+        spot[0],
+        spot[1],
+        targetOwner === 'enemy' ? '#ef4444' : '#22c55e',
+        20
+      );
+      this.spawnCallout(
+        spot[0],
+        spot[1],
+        targetOwner === 'enemy' ? '+1 BOLA PRO RIVAL!' : '+1 BOLA PRA VOCE!',
+        targetOwner === 'enemy' ? '#ef4444' : '#22c55e'
+      );
+      this.showToast(
+        targetOwner === 'enemy'
+          ? 'BOLA CLANDESTINA JOGADA NA MESA: +1 BOLA PRO ADVERSARIO LIMPAR!'
+          : 'O RIVAL JOGOU +1 BOLA EXTRA PRO SEU GRUPO!',
+        2.5
+      );
+    } else if (itemId === 'pano_mancha') {
+      if (actor === 'enemy') {
+        const pBall = this.state.balls.find((b) => b.owner === 'player' && !b.pocketed);
+        const sx = pBall ? pBall.x * 0.55 : -40;
+        const sy = pBall ? pBall.y * 0.55 : 0;
+        this.state.surfaces.push({
+          kind: 'beer',
+          x: sx,
+          y: sy,
+          rx: 64,
+          ry: 38,
+          label: 'CERVEJA',
+        });
+        this.scene3d.rebuildSurfaces(this.state.surfaces);
+        this.scene3d.spawnBurst(sx, sy, '#f59e0b', 14);
+        this.showToast('RIVAL DERRAMOU CERVEJA NO PANO!', 2.2);
+      }
     } else if (itemId === 'padlock' && pocketId !== undefined) {
       const pk = this.state.pockets.find((p) => p.id === pocketId);
       if (pk) {
@@ -1569,11 +2585,27 @@ class SinucationGame {
     const wasBreakShot = this.state.isBreakShot;
     this.state.isBreakShot = false;
 
+    // Clean up temporary Branca Tripla cue clones and reset Passe Fantasma after the shot settles!
+    const hadClones = this.state.balls.some((b) => b.isTempCueClone);
+    if (hadClones) {
+      for (const b of this.state.balls) {
+        if (b.isTempCueClone && !b.pocketed) {
+          this.scene3d.spawnBurst(b.x, b.y, '#38bdf8', 10);
+        }
+      }
+      this.state.balls = this.state.balls.filter((b) => !b.isTempCueClone);
+    }
+
     const cueBall = this.state.balls.find((b) => b.owner === 'cue');
     let scratchPocketX = 0;
     let scratchPocketY = 0;
     if (cueBall) {
       cueBall.mass = 1.0;
+      cueBall.ghostPassLeft = 0;
+      cueBall.ghostPhasedBallId = -1;
+      if (hadClones) {
+        this.scene3d.syncBalls(this.state.balls, false);
+      }
       if (cueBall.pocketed) {
         scratchPocketX = cueBall.pocketTargetX || cueBall.x;
         scratchPocketY = cueBall.pocketTargetY || cueBall.y;
@@ -1908,65 +2940,66 @@ class SinucationGame {
   }
 
   private inspectSabotageSlot(idx: number): void {
-    if (this.state.phase !== 'player_aim') return;
     const id = this.state.playerItems[idx];
     if (!id) return;
     const def = SABOTAGES[id];
+    const canUseNow = this.state.phase === 'player_aim';
 
-    this.elInspector.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div style="display:flex;align-items:center;gap:8px">
-          ${trickSvg(id, 28)}
-          <strong style="color:var(--ok-bright)">${def.name.toUpperCase()}</strong>
-        </div>
-        <button class="icon-btn" id="insp-close" style="width:26px;height:26px">${uiIcon('close', 14)}</button>
-      </div>
-      <div style="font-size:11.5px;color:var(--muted);line-height:1.35">${def.desc}</div>
-      <button class="btn-primary" id="insp-use">${uiIcon('play', 13)} USAR TRUQUE AGORA</button>
-    `;
-    this.elInspector.classList.add('visible');
-
-    document.getElementById('insp-close')?.addEventListener('click', () => this.hideInspector());
-    document.getElementById('insp-use')?.addEventListener('click', () => {
-      this.hideInspector();
-      if (id === 'padlock') {
-        const hasValidTarget = this.state.pockets.some(
-          (p) =>
-            p.kind !== 'portal' &&
-            p.lockedTurns <= 0 &&
-            !(p.kind === 'boarded' && !p.boardBroken)
-        );
-        if (!hasValidTarget) {
-          this.showToast('NENHUMA CACAPA ABERTA DISPONIVEL PARA TRANCAR', 1.8);
-          return;
-        }
-        this.state.phase = 'selecting_pocket';
-        this.updateHud();
-        return;
-      }
-      if (this.applySabotageEffect('player', id)) {
-        this.scene3d.triggerTrickUse3D('player', idx, id);
-        this.queueTrickShowcase('player', 'use', id);
-        this.state.playerItems.splice(idx, 1);
-      }
-      this.updateHud();
+    this.openInspectorCard({
+      kicker: `SEU TRUQUE [SLOT ${idx + 1}]`,
+      kickerColor: 'var(--ok-bright)',
+      title: def.name.toUpperCase(),
+      iconHtml: trickSvg(id, 28),
+      desc: 'Truque clandestino apoiado com aura verde na sua borda da mesa (consumivel de uso unico).',
+      effectText: def.desc,
+      actionLabel: canUseNow ? `${uiIcon('play', 13)} USAR TRUQUE AGORA` : undefined,
+      onAction: canUseNow
+        ? () => {
+            this.hideInspector();
+            if (id === 'pano_mancha') {
+              this.pendingStainSlotIdx = idx;
+              this.pendingStainConsumed = false;
+              this.pendingStainKind = 'beer';
+              this.state.phase = 'selecting_stain';
+              this.updateHud();
+              return;
+            }
+            if (id === 'padlock') {
+              const hasValidTarget = this.state.pockets.some(
+                (p) =>
+                  p.kind !== 'portal' &&
+                  p.lockedTurns <= 0 &&
+                  !(p.kind === 'boarded' && !p.boardBroken)
+              );
+              if (!hasValidTarget) {
+                this.showToast('NENHUMA CACAPA ABERTA DISPONIVEL PARA TRANCAR', 1.8);
+                return;
+              }
+              this.state.phase = 'selecting_pocket';
+              this.updateHud();
+              return;
+            }
+            if (this.applySabotageEffect('player', id)) {
+              this.scene3d.triggerTrickUse3D('player', idx, id);
+              this.queueTrickShowcase('player', 'use', id);
+              this.state.playerItems.splice(idx, 1);
+            }
+            this.updateHud();
+          }
+        : undefined,
     });
   }
 
   private inspectRelicSlot(id: RelicId): void {
     const def = RELICS[id];
-    this.elInspector.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div style="display:flex;align-items:center;gap:8px">
-          ${relicSvg(id, 26)}
-          <strong style="color:#fde68a">${def.name.toUpperCase()}</strong>
-        </div>
-        <button class="icon-btn" id="insp-close" style="width:26px;height:26px">${uiIcon('close', 14)}</button>
-      </div>
-      <div style="font-size:11.5px;color:var(--muted);line-height:1.35">${def.desc}</div>
-    `;
-    this.elInspector.classList.add('visible');
-    document.getElementById('insp-close')?.addEventListener('click', () => this.hideInspector());
+    this.openInspectorCard({
+      kicker: 'AMULETO PASSIVO PERMANENTE',
+      kickerColor: '#fde68a',
+      title: def.name.toUpperCase(),
+      iconHtml: relicSvg(id, 28),
+      desc: 'Reliquia de bolso ativa durante todas as mesas restantes da sua campanha.',
+      effectText: def.desc,
+    });
   }
 
   private hideInspector(): void {
@@ -1979,6 +3012,7 @@ class SinucationGame {
   ): void {
     this.keysDown.clear();
     this.spaceCharging = false;
+    this.setSpinPopoverOpen(false);
     this.elModal.innerHTML = html;
     this.elModal.classList.toggle('peek-3d', mode === 'peek-3d');
     this.elModal.classList.toggle('title-hub-bg', mode === 'title-hub');
@@ -2031,7 +3065,7 @@ class SinucationGame {
       `
       <div class="modal-card title-hub-card">
         <div>
-          <span class="logo-badge">TEFO GAMES · V0.8</span>
+          <span class="logo-badge">TEFO GAMES · V0.9</span>
           <h1 class="hero-logo">SINUCATION</h1>
           <p class="modal-sub" style="max-width:440px;margin:4px auto 0">
             Sinuca 3D clandestina de eliminacao tatica e mutacao de boteco. Limpe suas bolas + Bola 8 ou apague as vidas do rival na base do truque sujo.
@@ -2431,7 +3465,7 @@ class SinucationGame {
               <div class="card-art-medallion">${trickSvg('padlock', 32)}</div>
               <h4>TRUQUES 3D NA MOLDURA E CAMERA</h4>
             </div>
-            <p>Truques ficam em pe na moldura da mesa (aura verde = seus; aura vermelha = rival). Clique neles para usar ou espiar! Camera: WASD, Botao Direito/2 dedos, R volta p/ 45°.</p>
+            <p>Truques ficam em pe na moldura da mesa (verde = seus; vermelha = rival). No celular ou PC: use <strong>ANDAR/CAM</strong> para caminhar pelo boteco com joystick (e 1ª pessoa), arraste fora da mesa ou use os 9 angulos rapidos!</p>
           </div>
         </div>
       `;
@@ -3007,17 +4041,40 @@ class SinucationGame {
     const cueCountBadge = s.cues.length > 1 ? ` (${s.activeCueIdx + 1}/${s.cues.length})` : '';
     this.elBtnCue.innerHTML = `${cueSvg(activeCueId, 16)}<span>${cueDef.shortName}${cueCountBadge}</span>`;
 
-    // Action hint bar (Padlock cancel OR Ball-in-hand hint)
+    // Action hint bar (Padlock select, Stain wipe/place, OR Ball-in-hand hint)
     if (s.phase === 'selecting_pocket') {
       this.elActionHint.innerHTML = `
         ${trickSvg('padlock', 20)}
         <span style="color:var(--amber-bright);font-weight:800">TOQUE NUMA CACAPA ABERTA PARA TRANCAR</span>
-        <button class="btn-mini" id="btn-cancel-padlock">CANCELAR (ESC)</button>
+        <button class="btn-mini" id="btn-cancel-padlock">CANCELAR</button>
       `;
       this.elActionHint.classList.add('visible');
       document
         .getElementById('btn-cancel-padlock')
         ?.addEventListener('click', () => this.cancelPocketSelection());
+    } else if (s.phase === 'selecting_stain') {
+      const k = this.pendingStainKind;
+      this.elActionHint.innerHTML = `
+        <button class="btn-mini" id="btn-wipe-stains" style="border-color:#e2e8f0">LIMPAR (${s.surfaces.length})</button>
+        <button class="btn-mini ${k === 'beer' ? 'active-mode' : ''}" data-stain-k="beer">CERVEJA</button>
+        <button class="btn-mini ${k === 'oil' ? 'active-mode' : ''}" data-stain-k="oil">OLEO</button>
+        <button class="btn-mini ${k === 'ice' ? 'active-mode' : ''}" data-stain-k="ice">GELO</button>
+        <span style="color:var(--amber-bright);font-weight:800;font-size:10px">TOQUE NO PANO</span>
+        <button class="btn-mini" id="btn-done-stain">${this.pendingStainConsumed ? 'PRONTO' : 'CANCELAR'}</button>
+      `;
+      this.elActionHint.classList.add('visible');
+      document
+        .getElementById('btn-wipe-stains')
+        ?.addEventListener('click', () => this.wipeAllTableStainsNow());
+      this.elActionHint.querySelectorAll<HTMLButtonElement>('[data-stain-k]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.pendingStainKind = btn.dataset.stainK as SurfaceKind;
+          this.updateHud();
+        });
+      });
+      document
+        .getElementById('btn-done-stain')
+        ?.addEventListener('click', () => this.finishStainSelection(true));
     } else if (s.phase === 'player_aim' && s.ballInHand) {
       this.elActionHint.innerHTML = `
         <span style="color:var(--cyan);display:inline-flex">${uiIcon('move4', 16)}</span>
@@ -3091,7 +4148,8 @@ class SinucationGame {
           s.pockets,
           s.surfaces,
           cueDef.cueMassMult,
-          s.pullPower
+          s.pullPower,
+          s.playerMods.ghostCuePass
         );
         const targetOwner = pLeft > 0 ? 'player' : 'eight';
         const breakLegal =
@@ -3116,6 +4174,8 @@ class SinucationGame {
       safetyHtml = `<span class="safety-tag safety-warn">VEZ DO RIVAL</span>`;
     } else if (s.phase === 'selecting_pocket') {
       safetyHtml = `<span class="safety-tag safety-ok">ESCOLHA A CACAPA</span>`;
+    } else if (s.phase === 'selecting_stain') {
+      safetyHtml = `<span class="safety-tag safety-hand">LIMPE OU TOQUE P/ MANCHA</span>`;
     }
     slot.innerHTML = safetyHtml;
   }
@@ -3135,14 +4195,14 @@ class SinucationGame {
     const dt = rawDt * this.timeScale;
 
     if (!this.elModal.classList.contains('visible')) {
-      const panSpd = 290;
-      let panRight = 0;
-      let panFwd = 0;
+      const panSpd = this.scene3d.walkFirstPerson ? 215 : 290;
+      let panRight = this.walkStickX * panSpd * rawDt;
+      let panFwd = this.walkStickY * panSpd * rawDt;
       if (this.keysDown.has('KeyW')) panFwd += panSpd * rawDt;
       if (this.keysDown.has('KeyS')) panFwd -= panSpd * rawDt;
       if (this.keysDown.has('KeyD')) panRight += panSpd * rawDt;
       if (this.keysDown.has('KeyA')) panRight -= panSpd * rawDt;
-      if (panRight !== 0 || panFwd !== 0) {
+      if (Math.abs(panRight) > 0.001 || Math.abs(panFwd) > 0.001) {
         this.scene3d.panBy(panRight, panFwd);
         this.syncCameraSnapButtons();
       }

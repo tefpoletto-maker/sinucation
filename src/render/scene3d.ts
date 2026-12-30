@@ -11,12 +11,27 @@ import {
   CueWrapId,
   FeltThemeId,
   OpponentDef,
+  PinObstacle,
   PocketState,
+  RailKind,
   RunState,
   SabotageId,
   SurfaceZone,
   TableDef,
 } from '../types';
+
+export type SceneInspectableHit =
+  | { kind: 'chalk' }
+  | { kind: 'trick'; actor: 'player' | 'enemy'; index: number; id: SabotageId }
+  | { kind: 'ball'; ball: Ball }
+  | { kind: 'pin'; pin: PinObstacle }
+  | { kind: 'pocket'; pocket: PocketState }
+  | { kind: 'surface'; surface: SurfaceZone }
+  | { kind: 'rail'; railKind: RailKind }
+  | { kind: 'lives'; actor: 'player' | 'enemy' }
+  | { kind: 'coins' }
+  | { kind: 'opponent' }
+  | { kind: 'prop'; propId: 'caramelo' | 'cat' | 'slot_machine' | 'bar_table' };
 
 interface TrickPropEntry3D {
   id: SabotageId;
@@ -159,7 +174,12 @@ export class Scene3DRenderer {
   private tvLight!: THREE.PointLight;
   private slotMachineLight!: THREE.PointLight;
   private lampBulbMat: THREE.MeshBasicMaterial;
+  private luminaireGroup = new THREE.Group();
+  private luminaireMats: THREE.Material[] = [];
+  private luminaireCurOffset = new THREE.Vector3(0, 0, 0);
+  private luminaireCurOpacity = 1;
   private ceilingFanProp: THREE.Object3D | null = null;
+  private ceilingFanCurY = 245;
   private railCoinsProp: THREE.Object3D | null = null;
 
   private gltfLoader = new GLTFLoader();
@@ -201,10 +221,20 @@ export class Scene3DRenderer {
   private trickBurstAnims: TrickBurstAnim3D[] = [];
 
   private oppActionTimer = 0;
-  private oppPresence = 0;
   private oppHeadNode: THREE.Object3D | null = null;
+  private oppArmLNode: THREE.Object3D | null = null;
   private oppArmRNode: THREE.Object3D | null = null;
+  private oppLegLNode: THREE.Object3D | null = null;
+  private oppLegRNode: THREE.Object3D | null = null;
+  private oppArmLRestQuat = new THREE.Quaternion();
   private oppArmRRestQuat = new THREE.Quaternion();
+  private oppLegLRestQuat = new THREE.Quaternion();
+  private oppLegRRestQuat = new THREE.Quaternion();
+  private oppStandbyCue: THREE.Mesh | null = null;
+  private oppPosX = 92;
+  private oppPosZ = -316;
+  private oppYaw = 0;
+  private oppWalkPhase = 0;
   private currentOppId = '';
   private lastKnownOpponent: OpponentDef | null = null;
 
@@ -242,7 +272,22 @@ export class Scene3DRenderer {
   private snapTransition = 0;
   private snapGoalPos = new THREE.Vector3();
   private snapGoalTarget = new THREE.Vector3();
-  public activeSnap: '45' | 'cue' | 'top' | 'free' = '45';
+  public activeSnap:
+    | '45'
+    | 'cue'
+    | 'top'
+    | 'west'
+    | 'north'
+    | 'east'
+    | 'bar'
+    | 'walk1p'
+    | 'free' = '45';
+  public walkFirstPerson = false;
+  private fpYaw = 0;
+  private fpPitch = -0.14;
+  private walkBobPhase = 0;
+  private botecoTourIdx = 0;
+  private tmpSpherical = new THREE.Spherical();
 
   private shakeIntensity = 0;
   private flashIntensity = 0;
@@ -258,6 +303,7 @@ export class Scene3DRenderer {
   private cachedTop = 0;
   private cachedW = 604;
   private cachedH = 340;
+  public forcedLandscape = false;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -309,10 +355,10 @@ export class Scene3DRenderer {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.09;
     this.controls.screenSpacePanning = false;
-    this.controls.minDistance = 150;
-    this.controls.maxDistance = 920;
-    this.controls.minPolarAngle = 0.14;
-    this.controls.maxPolarAngle = 1.38;
+    this.controls.minDistance = 65;
+    this.controls.maxDistance = 960;
+    this.controls.minPolarAngle = 0.12;
+    this.controls.maxPolarAngle = 1.48;
     this.controls.zoomSpeed = 0.95;
     this.controls.rotateSpeed = 0.82;
     this.controls.panSpeed = 0.85;
@@ -356,10 +402,15 @@ export class Scene3DRenderer {
     barFill.position.set(95, 130, -255);
     this.scene.add(barFill);
 
-    this.lampBulbMat = new THREE.MeshBasicMaterial({ color: 0xffe8b0 });
+    this.lampBulbMat = new THREE.MeshBasicMaterial({
+      color: 0xffe8b0,
+      transparent: true,
+      opacity: 1,
+    });
 
     this.scene.add(this.backWallGroup);
     this.scene.add(this.envPropsGroup);
+    this.scene.add(this.luminaireGroup);
     this.scene.add(this.tableGroup);
     this.scene.add(this.railDecorGroup);
     this.scene.add(this.surfaceGroup);
@@ -379,18 +430,61 @@ export class Scene3DRenderer {
 
     this.handleResize();
     window.addEventListener('resize', () => this.handleResize());
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => this.handleResize(), 60);
+    });
+    window.visualViewport?.addEventListener('resize', () => this.handleResize());
+  }
+
+  public clientToLocal(clientX: number, clientY: number): { x: number; y: number } {
+    if (this.forcedLandscape) {
+      return {
+        x: clientY,
+        y: window.innerWidth - clientX,
+      };
+    }
+    return {
+      x: clientX - this.cachedLeft,
+      y: clientY - this.cachedTop,
+    };
+  }
+
+  public elementRectLocal(el: HTMLElement): {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    cx: number;
+    cy: number;
+  } {
+    const rect = el.getBoundingClientRect();
+    const center = this.clientToLocal(
+      rect.left + rect.width * 0.5,
+      rect.top + rect.height * 0.5
+    );
+    const w = el.offsetWidth || (this.forcedLandscape ? rect.height : rect.width);
+    const h = el.offsetHeight || (this.forcedLandscape ? rect.width : rect.height);
+    return {
+      left: center.x - w * 0.5,
+      top: center.y - h * 0.5,
+      width: w,
+      height: h,
+      cx: center.x,
+      cy: center.y,
+    };
   }
 
   public setTouchCameraMode(enabled: boolean): void {
+    // Touch gestures (1-finger orbit/look, 2-finger pinch/pan, virtual walk stick) are handled deterministically in main.ts so OrbitControls never hijacks touch pointer capture!
+    this.controls.touches = {
+      ONE: null as unknown as THREE.TOUCH,
+      TWO: null as unknown as THREE.TOUCH,
+    };
     if (enabled) {
       this.controls.mouseButtons = {
         LEFT: THREE.MOUSE.ROTATE,
         MIDDLE: THREE.MOUSE.PAN,
         RIGHT: THREE.MOUSE.ROTATE,
-      };
-      this.controls.touches = {
-        ONE: THREE.TOUCH.ROTATE,
-        TWO: THREE.TOUCH.DOLLY_PAN,
       };
     } else {
       this.controls.mouseButtons = {
@@ -398,14 +492,84 @@ export class Scene3DRenderer {
         MIDDLE: THREE.MOUSE.PAN,
         RIGHT: THREE.MOUSE.ROTATE,
       };
-      this.controls.touches = {
-        ONE: null as unknown as THREE.TOUCH,
-        TWO: THREE.TOUCH.DOLLY_PAN,
-      };
     }
   }
 
+  public exitFirstPersonIfActive(restoreTargetToTable = true): void {
+    if (!this.walkFirstPerson) return;
+    this.walkFirstPerson = false;
+    if (this.camera.fov !== 39) {
+      this.camera.fov = 39;
+      this.camera.updateProjectionMatrix();
+    }
+    if (restoreTargetToTable) {
+      this.controls.target.set(0, 6, -6);
+    } else {
+      const dir = new THREE.Vector3(
+        Math.sin(this.fpYaw) * Math.cos(this.fpPitch),
+        Math.sin(this.fpPitch),
+        -Math.cos(this.fpYaw) * Math.cos(this.fpPitch)
+      ).normalize();
+      this.controls.target.copy(this.camera.position).addScaledVector(dir, 220);
+      this.controls.target.y = THREE.MathUtils.clamp(this.controls.target.y, -20, 90);
+    }
+    this.controls.enabled = true;
+  }
+
+  public enterFirstPersonWalk(): void {
+    this.snapTransition = 0;
+    this.walkFirstPerson = true;
+    this.activeSnap = 'walk1p';
+    this.controls.enabled = false;
+    if (this.camera.fov !== 46) {
+      this.camera.fov = 46;
+      this.camera.updateProjectionMatrix();
+    }
+
+    // Place character standing on the bar floor right outside whichever side of the table the camera was nearest
+    let px = THREE.MathUtils.clamp(this.camera.position.x, -420, 420);
+    let pz = THREE.MathUtils.clamp(this.camera.position.z, -360, 295);
+    if (Math.abs(px) < 352 && Math.abs(pz) < 204) {
+      const penX = 352 - Math.abs(px);
+      const penZ = 204 - Math.abs(pz);
+      if (penZ <= penX) {
+        pz = pz >= 0 ? 228 : -228;
+      } else {
+        px = px >= 0 ? 372 : -372;
+      }
+    }
+    if (this.camera.position.y > 140 && Math.hypot(px, pz) < 60) {
+      px = 0;
+      pz = 236;
+    }
+    this.camera.position.set(px, 68, pz);
+    // Face toward the center of the table initially
+    this.fpYaw = Math.atan2(-px, pz);
+    this.fpPitch = -0.15;
+    this.applyFirstPersonLook();
+  }
+
+  public toggleFirstPersonWalk(): boolean {
+    if (this.walkFirstPerson) {
+      this.exitFirstPersonIfActive(false);
+      this.activeSnap = 'free';
+      return false;
+    }
+    this.enterFirstPersonWalk();
+    return true;
+  }
+
+  private applyFirstPersonLook(): void {
+    const cosP = Math.cos(this.fpPitch);
+    const lx = this.camera.position.x + Math.sin(this.fpYaw) * cosP * 80;
+    const ly = this.camera.position.y + Math.sin(this.fpPitch) * 80;
+    const lz = this.camera.position.z - Math.cos(this.fpYaw) * cosP * 80;
+    this.controls.target.set(lx, ly, lz);
+    this.camera.lookAt(lx, ly, lz);
+  }
+
   public snapCamera45(): void {
+    this.exitFirstPersonIfActive(true);
     this.activeSnap = '45';
     const aspectBoost = this.camera.aspect < 1.55 ? (1.55 - this.camera.aspect) * 165 : 0;
     this.snapGoalTarget.set(0, 6, -6);
@@ -414,6 +578,7 @@ export class Scene3DRenderer {
   }
 
   public snapCameraCue(aimAngle: number, cueBall?: Ball): void {
+    this.exitFirstPersonIfActive(true);
     this.activeSnap = 'cue';
     const cx = cueBall ? cueBall.x : -175;
     const cy = cueBall ? cueBall.y : 0;
@@ -425,13 +590,153 @@ export class Scene3DRenderer {
   }
 
   public snapCameraTop(): void {
+    this.exitFirstPersonIfActive(true);
     this.activeSnap = 'top';
     this.snapGoalTarget.set(0, 2, 0);
-    this.snapGoalPos.set(0, 610, 78);
+    this.snapGoalPos.set(0, 640, 44);
     this.snapTransition = 1;
   }
 
+  public snapCameraSide(side: 'west' | 'north' | 'east'): void {
+    this.exitFirstPersonIfActive(true);
+    this.activeSnap = side;
+    const aspectBoost = this.camera.aspect < 1.55 ? (1.55 - this.camera.aspect) * 120 : 0;
+    if (side === 'west') {
+      this.snapGoalTarget.set(-12, 6, 0);
+      this.snapGoalPos.set(-545 - aspectBoost * 0.6, 365 + aspectBoost * 0.5, 0);
+    } else if (side === 'east') {
+      this.snapGoalTarget.set(12, 6, 0);
+      this.snapGoalPos.set(545 + aspectBoost * 0.6, 365 + aspectBoost * 0.5, 0);
+    } else {
+      this.snapGoalTarget.set(0, 6, 6);
+      this.snapGoalPos.set(0, 478 + aspectBoost * 0.65, -468 - aspectBoost * 0.7);
+    }
+    this.snapTransition = 1;
+  }
+
+  public snapCameraBotecoTour(): string {
+    this.exitFirstPersonIfActive(true);
+    this.activeSnap = 'bar';
+    const spots: { label: string; pos: [number, number, number]; target: [number, number, number] }[] = [
+      { label: 'SALAO DO BOTECO', pos: [-355, 208, 345], target: [45, 22, -145] },
+      { label: 'CAO CARAMELO E PORTA DA RUA', pos: [-95, 58, -150], target: [-235, -34, -365] },
+      { label: 'CACA NIQUEL E GATO DE RUA', pos: [175, 76, -108], target: [355, -18, -288] },
+      { label: 'MESA DE LITRAO E CADEIRAS', pos: [-185, 78, -92], target: [-372, -26, -268] },
+    ];
+    const chosen = spots[this.botecoTourIdx % spots.length];
+    this.botecoTourIdx++;
+    this.snapGoalPos.set(...chosen.pos);
+    this.snapGoalTarget.set(...chosen.target);
+    this.snapTransition = 1;
+    return chosen.label;
+  }
+
+  public orbitStepSmooth(deltaYaw: number): void {
+    if (this.walkFirstPerson) {
+      this.fpYaw += deltaYaw;
+      this.applyFirstPersonLook();
+      return;
+    }
+    const baseTarget =
+      this.snapTransition > 0.05 ? this.snapGoalTarget.clone() : this.controls.target.clone();
+    const basePos =
+      this.snapTransition > 0.05 ? this.snapGoalPos.clone() : this.camera.position.clone();
+    const offset = basePos.sub(baseTarget);
+    offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), deltaYaw);
+    this.snapGoalTarget.copy(baseTarget);
+    this.snapGoalPos.copy(baseTarget).add(offset);
+    this.activeSnap = 'free';
+    this.snapTransition = 1;
+  }
+
+  public lookOrOrbitByScreenDelta(dxPx: number, dyPx: number): void {
+    if (this.walkFirstPerson) {
+      this.fpYaw += dxPx * 0.0052;
+      this.fpPitch = THREE.MathUtils.clamp(this.fpPitch - dyPx * 0.0046, -0.88, 0.72);
+      this.applyFirstPersonLook();
+      return;
+    }
+    this.snapTransition = 0;
+    this.activeSnap = 'free';
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    this.tmpSpherical.setFromVector3(offset);
+    this.tmpSpherical.theta -= dxPx * 0.0068;
+    this.tmpSpherical.phi = THREE.MathUtils.clamp(
+      this.tmpSpherical.phi - dyPx * 0.0056,
+      0.12,
+      1.48
+    );
+    this.tmpSpherical.radius = THREE.MathUtils.clamp(this.tmpSpherical.radius, 65, 960);
+    offset.setFromSpherical(this.tmpSpherical);
+    this.camera.position.copy(this.controls.target).add(offset);
+  }
+
+  public zoomByFactor(factor: number): void {
+    if (this.walkFirstPerson) {
+      this.camera.fov = THREE.MathUtils.clamp(this.camera.fov * factor, 26, 54);
+      this.camera.updateProjectionMatrix();
+      return;
+    }
+    this.snapTransition = 0;
+    if (this.activeSnap !== 'free') this.activeSnap = 'free';
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const curLen = Math.max(1, offset.length());
+    const nextLen = THREE.MathUtils.clamp(curLen * factor, 65, 960);
+    offset.multiplyScalar(nextLen / curLen);
+    this.camera.position.copy(this.controls.target).add(offset);
+  }
+
+  public isPointNearTableOrCue(clientX: number, clientY: number, cueBall?: Ball): boolean {
+    if (cueBall) {
+      const cProj = this.projectTableToScreen(cueBall.x, cueBall.y, cueBall.radius);
+      const loc = this.clientToLocal(clientX, clientY);
+      if (cProj.visible && Math.hypot(loc.x - cProj.x, loc.y - cProj.y) <= 115) {
+        return true;
+      }
+    }
+    const pt = this.screenToTable(clientX, clientY);
+    if (!pt) return false;
+    return Math.abs(pt[0]) <= 362 && Math.abs(pt[1]) <= 208;
+  }
+
   public panBy(rightDelta: number, forwardDelta: number): void {
+    if (this.walkFirstPerson) {
+      const fwdX = Math.sin(this.fpYaw);
+      const fwdZ = -Math.cos(this.fpYaw);
+      const rightX = Math.cos(this.fpYaw);
+      const rightZ = Math.sin(this.fpYaw);
+
+      let nx = THREE.MathUtils.clamp(
+        this.camera.position.x + rightX * rightDelta + fwdX * forwardDelta,
+        -465,
+        465
+      );
+      let nz = THREE.MathUtils.clamp(
+        this.camera.position.z + rightZ * rightDelta + fwdZ * forwardDelta,
+        -445,
+        335
+      );
+
+      // Slide cleanly around the solid pool table moldura when walking on foot
+      if (Math.abs(nx) < 348 && Math.abs(nz) < 198) {
+        const penX = 348 - Math.abs(nx);
+        const penZ = 198 - Math.abs(nz);
+        if (penX < penZ) {
+          nx = nx >= 0 ? 348 : -348;
+        } else {
+          nz = nz >= 0 ? 198 : -198;
+        }
+      }
+
+      const moved = Math.hypot(nx - this.camera.position.x, nz - this.camera.position.z);
+      if (moved > 0.05) {
+        this.walkBobPhase += moved * 0.075;
+      }
+      this.camera.position.set(nx, 68 + Math.sin(this.walkBobPhase) * 1.6, nz);
+      this.applyFirstPersonLook();
+      return;
+    }
+
     this.snapTransition = 0;
     this.activeSnap = 'free';
     const fwd = new THREE.Vector3();
@@ -445,8 +750,8 @@ export class Scene3DRenderer {
       .addScaledVector(right, rightDelta)
       .addScaledVector(fwd, forwardDelta);
 
-    const nextTx = THREE.MathUtils.clamp(this.controls.target.x + move.x, -365, 365);
-    const nextTz = THREE.MathUtils.clamp(this.controls.target.z + move.z, -245, 245);
+    const nextTx = THREE.MathUtils.clamp(this.controls.target.x + move.x, -460, 460);
+    const nextTz = THREE.MathUtils.clamp(this.controls.target.z + move.z, -425, 320);
     const actualDx = nextTx - this.controls.target.x;
     const actualDz = nextTz - this.controls.target.z;
 
@@ -457,6 +762,11 @@ export class Scene3DRenderer {
   }
 
   public orbitYawBy(deltaYaw: number): void {
+    if (this.walkFirstPerson) {
+      this.fpYaw += deltaYaw;
+      this.applyFirstPersonLook();
+      return;
+    }
     this.snapTransition = 0;
     this.activeSnap = 'free';
     const offset = this.camera.position.clone().sub(this.controls.target);
@@ -478,13 +788,38 @@ export class Scene3DRenderer {
   }
 
   public handleResize(): void {
-    const rect = this.container.getBoundingClientRect();
-    const w = Math.max(320, rect.width || window.innerWidth);
-    const h = Math.max(200, rect.height || window.innerHeight);
-    this.cachedLeft = rect.left;
-    this.cachedTop = rect.top;
-    this.cachedW = w;
-    this.cachedH = h;
+    const appEl = document.getElementById('app');
+    const vw = Math.max(200, window.innerWidth);
+    const vh = Math.max(200, window.innerHeight);
+    this.forcedLandscape = vw < vh;
+    if (appEl) {
+      appEl.classList.toggle('force-landscape', this.forcedLandscape);
+      if (this.forcedLandscape) {
+        appEl.style.width = `${vh}px`;
+        appEl.style.height = `${vw}px`;
+        appEl.style.transform = `translateX(${vw}px) rotate(90deg)`;
+      } else {
+        appEl.style.width = '';
+        appEl.style.height = '';
+        appEl.style.transform = '';
+      }
+    }
+
+    if (this.forcedLandscape) {
+      this.cachedLeft = 0;
+      this.cachedTop = 0;
+      this.cachedW = Math.max(320, this.container.clientWidth || vh);
+      this.cachedH = Math.max(200, this.container.clientHeight || vw);
+    } else {
+      const rect = this.container.getBoundingClientRect();
+      this.cachedLeft = rect.left;
+      this.cachedTop = rect.top;
+      this.cachedW = Math.max(320, this.container.clientWidth || rect.width || vw);
+      this.cachedH = Math.max(200, this.container.clientHeight || rect.height || vh);
+    }
+
+    const w = this.cachedW;
+    const h = this.cachedH;
     const aspect = w / h;
 
     this.internalH = h < 500 ? 380 : 430;
@@ -1060,31 +1395,42 @@ export class Scene3DRenderer {
     underPoolMesh.position.set(0, -101.4, 0);
     this.scene.add(underPoolMesh);
 
-    // Wide double-dome enameled boteco billiard luminaire casting a large light focus over the table!
-    const ironMat = new THREE.MeshBasicMaterial({ color: 0x161816 });
-    const brassBarMat = new THREE.MeshLambertMaterial({ color: 0x8c6d32 });
+    // Wide double-dome enameled boteco billiard luminaire (mounted in luminaireGroup so it lifts/moves away whenever obstructing camera!)
+    const ironMat = new THREE.MeshBasicMaterial({
+      color: 0x161816,
+      transparent: true,
+      opacity: 1,
+    });
+    const brassBarMat = new THREE.MeshLambertMaterial({
+      color: 0x8c6d32,
+      transparent: true,
+      opacity: 1,
+    });
     const shadeMat = new THREE.MeshLambertMaterial({
       color: 0x1b432c,
       side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 1,
     });
+    this.luminaireMats = [ironMat, brassBarMat, shadeMat, this.lampBulbMat];
 
     const crossBar = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 310, 6), brassBarMat);
     crossBar.rotation.z = Math.PI / 2;
     crossBar.position.set(0, 392, 0);
-    this.scene.add(crossBar);
+    this.luminaireGroup.add(crossBar);
 
     for (const lx of [-145, 145]) {
       const cord = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 140, 5), ironMat);
       cord.position.set(lx, 458, 0);
-      this.scene.add(cord);
+      this.luminaireGroup.add(cord);
 
       const shade = new THREE.Mesh(new THREE.ConeGeometry(66, 30, 10, 1, true), shadeMat);
       shade.position.set(lx, 376, 0);
-      this.scene.add(shade);
+      this.luminaireGroup.add(shade);
 
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(11, 7, 6), this.lampBulbMat);
       bulb.position.set(lx, 364, 0);
-      this.scene.add(bulb);
+      this.luminaireGroup.add(bulb);
     }
   }
 
@@ -1123,15 +1469,14 @@ export class Scene3DRenderer {
   }
 
   public isInteractiveChalkAtScreen(clientX: number, clientY: number): boolean {
-    const localX = clientX - this.cachedLeft;
-    const localY = clientY - this.cachedTop;
+    const loc = this.clientToLocal(clientX, clientY);
     this.projVec.copy(this.interactiveChalkGroup.position);
     this.projVec.y += 4.5;
     this.projVec.project(this.camera);
     if (this.projVec.z < -1 || this.projVec.z > 1) return false;
     const sx = (this.projVec.x * 0.5 + 0.5) * this.cachedW;
     const sy = (-this.projVec.y * 0.5 + 0.5) * this.cachedH;
-    return Math.hypot(localX - sx, localY - sy) <= 28;
+    return Math.hypot(loc.x - sx, loc.y - sy) <= 28;
   }
 
   public triggerInteractiveChalk(): { x: number; y: number } {
@@ -1874,6 +2219,104 @@ export class Scene3DRenderer {
         tooth.rotation.z = a - Math.PI / 2;
         g.add(tooth);
       }
+    } else if (id === 'super_potencia') {
+      // Fiery red-gold lightning shell totem!
+      const shell = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.2, 4.2, 13.5, 8),
+        new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+      );
+      shell.position.y = 13.2;
+      const brassBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.5, 4.5, 4.5, 8),
+        new THREE.MeshLambertMaterial({ color: 0xeab308 })
+      );
+      brassBase.position.y = 8.4;
+      const bolt = new THREE.Mesh(
+        new THREE.OctahedronGeometry(4.2, 0),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      bolt.position.y = 22.0;
+      g.add(brassBase, shell, bolt);
+    } else if (id === 'clone_branca') {
+      // Trio of glowing ivory-cyan cue spheres!
+      const matW = new THREE.MeshLambertMaterial({
+        color: 0xffffff,
+        emissive: 0x0e7490,
+      });
+      for (const [ox, oy, oz, rad] of [
+        [-4.2, 10.2, 2.2, 4.1],
+        [4.2, 10.2, 2.2, 4.1],
+        [0, 16.5, 0, 4.6],
+      ] as [number, number, number, number][]) {
+        const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 1), matW);
+        sp.position.set(ox, oy, oz);
+        g.add(sp);
+      }
+    } else if (id === 'mao_boba') {
+      // Spectral cyan billiard bridge / hand pedestal holding a white cue ball!
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.0, 3.2, 10.5, 6),
+        new THREE.MeshLambertMaterial({ color: 0x0891b2 })
+      );
+      stem.position.y = 11.0;
+      const ball = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(4.8, 1),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+      );
+      ball.position.y = 18.8;
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(6.4, 0.9, 5, 12),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+      );
+      halo.rotation.x = Math.PI / 2;
+      halo.position.y = 18.8;
+      g.add(stem, ball, halo);
+    } else if (id === 'passe_fantasma') {
+      // Translucent emerald spectral crystal prism!
+      const crystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(6.5, 0),
+        new THREE.MeshBasicMaterial({
+          color: 0x6ee7b7,
+          transparent: true,
+          opacity: 0.82,
+        })
+      );
+      crystal.scale.set(0.85, 1.55, 0.85);
+      crystal.position.y = 15.5;
+      g.add(crystal);
+    } else if (id === 'bola_extra_rival') {
+      // Extra crimson rival ball mounted on dark iron spikes!
+      const stand = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.4, 4.6, 6.5, 6),
+        new THREE.MeshLambertMaterial({ color: 0x27272a })
+      );
+      stand.position.y = 9.0;
+      const redBall = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(5.6, 1),
+        new THREE.MeshLambertMaterial({ color: 0xdc2626, emissive: 0x450a0a })
+      );
+      redBall.position.y = 16.5;
+      g.add(stand, redBall);
+    } else if (id === 'pano_mancha') {
+      // Tilted amber beer mug + folded bar rag!
+      const glass = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.2, 3.5, 11.5, 8),
+        new THREE.MeshLambertMaterial({ color: 0xd97706 })
+      );
+      glass.position.set(1.2, 12.2, 0);
+      glass.rotation.z = -0.22;
+      const foam = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.4, 4.2, 2.8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfef3c7 })
+      );
+      foam.position.set(2.4, 17.8, 0);
+      foam.rotation.z = -0.22;
+      const rag = new THREE.Mesh(
+        new THREE.BoxGeometry(9.5, 2.2, 7.5),
+        new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+      );
+      rag.position.set(-2.2, 7.4, 2.0);
+      g.add(rag, glass, foam);
     } else {
       // magnet_pulse: upright Horseshoe Magnet!
       const arch = new THREE.Mesh(
@@ -2089,8 +2532,9 @@ export class Scene3DRenderer {
     clientX: number,
     clientY: number
   ): { actor: 'player' | 'enemy'; index: number; id: SabotageId } | null {
-    const localX = clientX - this.cachedLeft;
-    const localY = clientY - this.cachedTop;
+    const loc = this.clientToLocal(clientX, clientY);
+    const localX = loc.x;
+    const localY = loc.y;
     let best: { actor: 'player' | 'enemy'; index: number; id: SabotageId } | null = null;
     let bestDist = 28;
 
@@ -2404,7 +2848,11 @@ export class Scene3DRenderer {
     this.currentOppId = opp.id;
     this.clearGroup(this.opponentGroup);
     this.oppHeadNode = null;
+    this.oppArmLNode = null;
     this.oppArmRNode = null;
+    this.oppLegLNode = null;
+    this.oppLegRNode = null;
+    this.oppStandbyCue = null;
 
     const glbKey =
       opp.id === 'o_crupie'
@@ -2418,10 +2866,14 @@ export class Scene3DRenderer {
       const clone = SkeletonUtils.clone(gltf.scene);
       const bones = this.poseHumanoidRelaxed(clone, false);
       this.oppHeadNode = bones.head ?? null;
+      this.oppArmLNode = bones.armL ?? null;
       this.oppArmRNode = bones.armR ?? null;
-      if (this.oppArmRNode) {
-        this.oppArmRRestQuat.copy(this.oppArmRNode.quaternion);
-      }
+      this.oppLegLNode = bones.legL ?? null;
+      this.oppLegRNode = bones.legR ?? null;
+      if (this.oppArmLNode) this.oppArmLRestQuat.copy(this.oppArmLNode.quaternion);
+      if (this.oppArmRNode) this.oppArmRRestQuat.copy(this.oppArmRNode.quaternion);
+      if (this.oppLegLNode) this.oppLegLRestQuat.copy(this.oppLegLNode.quaternion);
+      if (this.oppLegRNode) this.oppLegRRestQuat.copy(this.oppLegRNode.quaternion);
 
       clone.traverse((ch) => {
         const m = ch as THREE.Mesh;
@@ -2431,7 +2883,7 @@ export class Scene3DRenderer {
             m.material = new THREE.MeshBasicMaterial({ color: opp.eyeColor });
           } else {
             const mat = srcMat.clone();
-            mat.color.multiplyScalar(0.75);
+            mat.color.multiplyScalar(0.82);
             m.material = mat;
           }
         }
@@ -2440,10 +2892,24 @@ export class Scene3DRenderer {
       const wrap = this.normalizeToFloor(clone, 192);
       wrap.position.set(0, -102, 0);
       this.opponentGroup.add(wrap);
-    }
 
-    this.oppPresence = 0;
-    this.opponentGroup.visible = false;
+      // Standby wooden cue stick resting upright in rival's hand while waiting off-table!
+      const standbyCue = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.9, 156, 6),
+        new THREE.MeshLambertMaterial({ color: 0x9c6b3b })
+      );
+      standbyCue.position.set(-28, -24, 14);
+      standbyCue.rotation.z = -0.07;
+      this.opponentGroup.add(standbyCue);
+      this.oppStandbyCue = standbyCue;
+
+      this.opponentGroup.visible = true;
+    } else {
+      this.opponentGroup.visible = false;
+    }
+    this.oppPosX = 92;
+    this.oppPosZ = -316;
+    this.oppYaw = 0;
   }
 
   public triggerOpponentGesture(): void {
@@ -2562,7 +3028,10 @@ export class Scene3DRenderer {
 
       const visible = !b.pocketed || b.pocketAnim < 1;
       mesh.visible = visible;
-      if (ring) ring.visible = !b.pocketed && b.owner !== 'cue';
+      const showCueSpecialGlow =
+        b.owner === 'cue' &&
+        Boolean(b.isTempCueClone || (b.ghostPassLeft ?? 0) > 0);
+      if (ring) ring.visible = !b.pocketed && (b.owner !== 'cue' || showCueSpecialGlow);
 
       if (visible) {
         const scale = b.pocketed ? Math.max(0.15, 1 - b.pocketAnim * 0.85) : 1;
@@ -2596,6 +3065,9 @@ export class Scene3DRenderer {
           } else if (b.owner === 'eight') {
             // 8-Ball: pure WHITE glow!
             rMat.color.setHex(0xffffff);
+          } else if (b.owner === 'cue') {
+            // Spectral / Cloned Cue Ball: vivid CYAN-EMERALD glow!
+            rMat.color.setHex(b.isTempCueClone ? 0x38bdf8 : 0x6ee7b7);
           }
         }
       }
@@ -2635,8 +3107,9 @@ export class Scene3DRenderer {
 
   public screenToTable(clientX: number, clientY: number): [number, number] | null {
     if (this.cachedW <= 0 || this.cachedH <= 0) return null;
-    const ndcX = ((clientX - this.cachedLeft) / this.cachedW) * 2 - 1;
-    const ndcY = -((clientY - this.cachedTop) / this.cachedH) * 2 + 1;
+    const loc = this.clientToLocal(clientX, clientY);
+    const ndcX = (loc.x / this.cachedW) * 2 - 1;
+    const ndcY = -(loc.y / this.cachedH) * 2 + 1;
     this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
     const hit = new THREE.Vector3();
     const ok = this.raycaster.ray.intersectPlane(this.tablePlane, hit);
@@ -2674,18 +3147,165 @@ export class Scene3DRenderer {
     const pt = this.screenToTable(clientX, clientY);
     if (!pt) return null;
     for (const pk of state.pockets) {
-      if (pk.kind === 'normal' && pk.lockedTurns <= 0) continue;
-      if (Math.hypot(pk.x - pt[0], pk.y - pt[1]) <= pk.radius * 1.45) {
+      if (Math.hypot(pk.x - pt[0], pk.y - pt[1]) <= pk.radius * 1.55) {
         return { kind: 'pocket', pocket: pk };
       }
     }
     for (const sz of state.surfaces) {
-      const nx = (pt[0] - sz.x) / sz.rx;
-      const ny = (pt[1] - sz.y) / sz.ry;
+      const nx = (pt[0] - sz.x) / (sz.rx + 10);
+      const ny = (pt[1] - sz.y) / (sz.ry + 10);
       if (nx * nx + ny * ny <= 1.0) {
         return { kind: 'surface', surface: sz };
       }
     }
+    return null;
+  }
+
+  private projectWorldPoint(wx: number, wy: number, wz: number): { x: number; y: number; visible: boolean } {
+    this.projVec.set(wx, wy, wz);
+    this.projVec.project(this.camera);
+    return {
+      x: (this.projVec.x * 0.5 + 0.5) * this.cachedW,
+      y: (-this.projVec.y * 0.5 + 0.5) * this.cachedH,
+      visible: this.projVec.z >= -1 && this.projVec.z <= 1,
+    };
+  }
+
+  public findInspectableAtScreen(
+    clientX: number,
+    clientY: number,
+    state: RunState
+  ): SceneInspectableHit | null {
+    // 1. Corner Chalk Cube
+    if (this.isInteractiveChalkAtScreen(clientX, clientY)) {
+      return { kind: 'chalk' };
+    }
+
+    // 2. 3D Trick Props on the wooden moldura
+    const trick = this.findTrickPropAtScreen(clientX, clientY);
+    if (trick) {
+      return { kind: 'trick', actor: trick.actor, index: trick.index, id: trick.id };
+    }
+
+    const loc = this.clientToLocal(clientX, clientY);
+    const pt = this.screenToTable(clientX, clientY);
+
+    // 3. Any 3D Ball on the table (generous 26px mobile finger hit-box + table-plane check)
+    let bestBall: Ball | null = null;
+    let bestBallScore = 26;
+    for (const b of state.balls) {
+      if (b.pocketed) continue;
+      const bp = this.projectTableToScreen(b.x, b.y, b.radius);
+      const screenD = bp.visible ? Math.hypot(loc.x - bp.x, loc.y - bp.y) : 999;
+      const planeD = pt ? Math.hypot(b.x - pt[0], b.y - pt[1]) : 999;
+      const effD = Math.min(screenD, planeD <= b.radius * 2.25 ? (planeD / (b.radius * 2.25)) * 22 : 999);
+      if (effD < bestBallScore) {
+        bestBallScore = effD;
+        bestBall = b;
+      }
+    }
+    if (bestBall) {
+      return { kind: 'ball', ball: bestBall };
+    }
+
+    if (pt) {
+      // 4. Table Pin Obstacles (Bumpers / Spikes)
+      for (const pin of state.tableDef.pins) {
+        if (Math.hypot(pin.x - pt[0], pin.y - pt[1]) <= pin.radius + 16) {
+          return { kind: 'pin', pin };
+        }
+      }
+
+      // 5. All Pockets (Normal, Gold, Portal, Vortex, Jaw, Boarded, Padlocked)
+      let bestPk: PocketState | null = null;
+      let bestPkD = 999;
+      for (const pk of state.pockets) {
+        const d = Math.hypot(pk.x - pt[0], pk.y - pt[1]);
+        if (d <= pk.radius * 1.65 && d < bestPkD) {
+          bestPkD = d;
+          bestPk = pk;
+        }
+      }
+      if (bestPk) {
+        return { kind: 'pocket', pocket: bestPk };
+      }
+
+      // 6. Table Stains & Surface Zones (Cerveja, Gelo, Lixa, Oleo)
+      for (const sz of state.surfaces) {
+        const nx = (pt[0] - sz.x) / (sz.rx + 10);
+        const ny = (pt[1] - sz.y) / (sz.ry + 10);
+        if (nx * nx + ny * ny <= 1.0) {
+          return { kind: 'surface', surface: sz };
+        }
+      }
+
+      // 7. Mutant Table Rails (Rubber / Spikes)
+      if (state.tableDef.railKinds) {
+        const poly = state.tableDef.polygon;
+        for (let i = 0; i < poly.length; i++) {
+          const rk = state.tableDef.railKinds[i];
+          if (!rk || rk === 'normal') continue;
+          const a = poly[i];
+          const b = poly[(i + 1) % poly.length];
+          const abx = b[0] - a[0];
+          const aby = b[1] - a[1];
+          const lenSq = abx * abx + aby * aby;
+          if (lenSq < 1) continue;
+          const t = THREE.MathUtils.clamp(
+            ((pt[0] - a[0]) * abx + (pt[1] - a[1]) * aby) / lenSq,
+            0,
+            1
+          );
+          const d = Math.hypot(pt[0] - (a[0] + abx * t), pt[1] - (a[1] + aby * t));
+          if (d <= 20) {
+            return { kind: 'rail', railKind: rk };
+          }
+        }
+      }
+    }
+
+    // 8. 3D Skull Life Tokens & Coin Pile on wooden moldura
+    const pLifeProj = this.projectWorldPoint(-195, 19, 178);
+    if (pLifeProj.visible && Math.hypot(loc.x - pLifeProj.x, loc.y - pLifeProj.y) <= 32) {
+      return { kind: 'lives', actor: 'player' };
+    }
+    const eLifeProj = this.projectWorldPoint(195, 19, -178);
+    if (eLifeProj.visible && Math.hypot(loc.x - eLifeProj.x, loc.y - eLifeProj.y) <= 32) {
+      return { kind: 'lives', actor: 'enemy' };
+    }
+    if (state.cash > 0) {
+      const coinProj = this.projectWorldPoint(266, 16, 171);
+      if (coinProj.visible && Math.hypot(loc.x - coinProj.x, loc.y - coinProj.y) <= 30) {
+        return { kind: 'coins' };
+      }
+    }
+
+    // 9. 3D Opponent Character in the boteco or at the table
+    if (this.opponentGroup.visible) {
+      const oppProj = this.projectWorldPoint(this.oppPosX, -5, this.oppPosZ);
+      if (
+        oppProj.visible &&
+        Math.abs(loc.x - oppProj.x) <= 44 &&
+        Math.abs(loc.y - oppProj.y) <= 74
+      ) {
+        return { kind: 'opponent' };
+      }
+    }
+
+    // 10. Iconic 3D Boteco Props (Caramelo, Street Cat, Slot Machine, Bar Table)
+    const props: { id: 'caramelo' | 'cat' | 'slot_machine' | 'bar_table'; pos: [number, number, number]; r: number }[] = [
+      { id: 'caramelo', pos: [-205, -65, -326], r: 42 },
+      { id: 'cat', pos: [295, 2, -246], r: 36 },
+      { id: 'slot_machine', pos: [405, -34, -332], r: 46 },
+      { id: 'bar_table', pos: [-372, -32, -268], r: 44 },
+    ];
+    for (const pr of props) {
+      const pp = this.projectWorldPoint(pr.pos[0], pr.pos[1], pr.pos[2]);
+      if (pp.visible && Math.hypot(loc.x - pp.x, loc.y - pp.y) <= pr.r) {
+        return { kind: 'prop', propId: pr.id };
+      }
+    }
+
     return null;
   }
 
@@ -2699,6 +3319,71 @@ export class Scene3DRenderer {
 
     if (this.ceilingFanProp) {
       this.ceilingFanProp.rotation.y += dt * 1.85;
+      const fanDist = Math.hypot(
+        this.camera.position.x + 165,
+        this.camera.position.z + 140
+      );
+      const fanGoalY =
+        this.camera.position.y > 235 || fanDist < 220 ? 520 : 245;
+      this.ceilingFanCurY = THREE.MathUtils.lerp(
+        this.ceilingFanCurY,
+        fanGoalY,
+        Math.min(1, dt * 8)
+      );
+      this.ceilingFanProp.position.y = this.ceilingFanCurY;
+    }
+
+    // Dynamic Overhead Billiard Luminaire Avoidance: hoists & sways out of sightlines and away from camera proximity!
+    {
+      const camPos = this.camera.position;
+      const rayDir = new THREE.Vector3().subVectors(this.controls.target, camPos);
+      const rayLen = Math.max(1, rayDir.length());
+      rayDir.divideScalar(rayLen);
+
+      let minRayDist = 9999;
+      let minCamDist = 9999;
+      for (const lx of [-145, 0, 145]) {
+        const lampPt = new THREE.Vector3(lx, 376, 0);
+        const toLamp = lampPt.clone().sub(camPos);
+        const dCam = toLamp.length();
+        if (dCam < minCamDist) minCamDist = dCam;
+        const projT = toLamp.dot(rayDir);
+        if (projT > -40 && projT < rayLen + 40) {
+          const perp = toLamp.sub(rayDir.clone().multiplyScalar(projT)).length();
+          if (perp < minRayDist) minRayDist = perp;
+        }
+      }
+
+      const highAngleFactor = THREE.MathUtils.clamp((camPos.y - 230) / 180, 0, 1);
+      const rayBlockFactor = THREE.MathUtils.clamp((195 - minRayDist) / 130, 0, 1);
+      const proxFactor = THREE.MathUtils.clamp((330 - minCamDist) / 210, 0, 1);
+      const avoid = Math.max(highAngleFactor * 0.85, rayBlockFactor, proxFactor);
+
+      const awayX = Math.abs(camPos.x) > 10 ? -Math.sign(camPos.x) * 95 * avoid : 0;
+      const awayZ = Math.abs(camPos.z) > 10 ? -Math.sign(camPos.z) * 115 * avoid : -95 * avoid;
+      const liftY = avoid * 235;
+
+      this.luminaireCurOffset.lerp(
+        new THREE.Vector3(awayX, liftY, awayZ),
+        Math.min(1, dt * 8.5)
+      );
+      this.luminaireGroup.position.copy(this.luminaireCurOffset);
+
+      const steepTopFade = THREE.MathUtils.clamp((camPos.y - 460) / 120, 0, 1);
+      const goalOpacity = THREE.MathUtils.clamp(
+        1 - Math.max(rayBlockFactor * 0.88, proxFactor * 0.85, steepTopFade * 0.92),
+        0.08,
+        1
+      );
+      this.luminaireCurOpacity = THREE.MathUtils.lerp(
+        this.luminaireCurOpacity,
+        goalOpacity,
+        Math.min(1, dt * 9)
+      );
+      this.luminaireGroup.visible = this.luminaireCurOpacity > 0.09;
+      for (const m of this.luminaireMats) {
+        m.opacity = this.luminaireCurOpacity;
+      }
     }
 
     if (this.railCoinsProp) {
@@ -2838,26 +3523,134 @@ export class Scene3DRenderer {
       this.ballInHandRing.visible = false;
     }
 
-    // Opponent strictly hidden on Player's turn; emerges only on Enemy's turn!
+    // Opponent ALWAYS present in the boteco: stands back off-table on Player's turn, steps up on Enemy's turn, and sidesteps away whenever the Player/Camera approaches!
     if (this.currentOppId !== state.opponent.id) {
       this.rebuildOpponent(state.opponent);
     }
-    const showEnemyNow = state.turn === 'enemy';
-    const targetPresence = showEnemyNow ? 1 : 0;
-    this.oppPresence += (targetPresence - this.oppPresence) * Math.min(1, dt * 7.5);
-
-    if (this.oppPresence < 0.03 && !showEnemyNow) {
-      this.opponentGroup.visible = false;
-    } else {
+    if (this.opponentGroup.children.length > 0) {
       this.opponentGroup.visible = true;
-      this.opponentGroup.position.set(
-        0,
-        Math.sin(this.elapsed * 2.2) * 1.8,
-        THREE.MathUtils.lerp(-350, -218, this.oppPresence)
-      );
-      if (this.oppHeadNode && cueBall) {
-        this.oppHeadNode.rotation.y = THREE.MathUtils.clamp((cueBall.x / 260) * 0.35, -0.4, 0.4);
+      const isEnemyTurn = state.turn === 'enemy';
+      if (this.oppStandbyCue) {
+        this.oppStandbyCue.visible = !isEnemyTurn;
       }
+
+      let goalX = isEnemyTurn
+        ? cueBall
+          ? THREE.MathUtils.clamp(cueBall.x * 0.62, -200, 200)
+          : 0
+        : 96 + Math.sin(this.elapsed * 0.42) * 14;
+      let goalZ = isEnemyTurn ? -220 : -318;
+
+      const camX = this.camera.position.x;
+      const camZ = this.camera.position.z;
+
+      // 1. Direct proximity repulsion + lateral sidestep if camera/player walks near the opponent!
+      const dxCam = goalX - camX;
+      const dzCam = goalZ - camZ;
+      const distCam = Math.hypot(dxCam, dzCam);
+      const safeRadius = 235;
+      if (distCam < safeRadius) {
+        const inv = distCam > 1 ? 1 / distCam : 1;
+        const ux = distCam > 1 ? dxCam * inv : 1;
+        const uz = distCam > 1 ? dzCam * inv : 0;
+        const push = (safeRadius - distCam) * 1.18;
+        // Choose lateral direction toward open room interior rather than wall corner
+        const latSign = goalX > 40 ? -1 : 1;
+        const perpX = -uz * latSign;
+        const perpZ = ux * latSign;
+        goalX += ux * push + perpX * push * 0.82;
+        goalZ += uz * push + perpZ * push * 0.55;
+      }
+
+      // 2. Camera-to-table sightline clearance (so from NORTE or back angles he steps aside out of the shot!)
+      const ray2X = this.controls.target.x - camX;
+      const ray2Z = this.controls.target.z - camZ;
+      const ray2LenSq = ray2X * ray2X + ray2Z * ray2Z;
+      if (ray2LenSq > 100) {
+        const t = ((goalX - camX) * ray2X + (goalZ - camZ) * ray2Z) / ray2LenSq;
+        if (t > 0.04 && t < 0.96) {
+          const closeX = camX + ray2X * t;
+          const closeZ = camZ + ray2Z * t;
+          const perpDist = Math.hypot(goalX - closeX, goalZ - closeZ);
+          if (perpDist < 140) {
+            const sideDir = goalX >= closeX ? 1 : -1;
+            goalX = closeX + sideDir * 150;
+          }
+        }
+      }
+
+      // 3. Keep inside boteco walls and outside the solid pool table moldura!
+      goalX = THREE.MathUtils.clamp(goalX, -395, 345);
+      goalZ = THREE.MathUtils.clamp(goalZ, -352, 285);
+      if (Math.abs(goalX) < 366 && Math.abs(goalZ) < 216) {
+        const penX = 366 - Math.abs(goalX);
+        const penZ = 216 - Math.abs(goalZ);
+        if (penZ <= penX) {
+          goalZ = goalZ <= 0 ? -216 : 216;
+        } else {
+          goalX = goalX >= 0 ? 366 : -366;
+        }
+      }
+
+      const stepDx = goalX - this.oppPosX;
+      const stepDz = goalZ - this.oppPosZ;
+      const rem = Math.hypot(stepDx, stepDz);
+      const maxWalk = 190 * dt;
+      const isWalking = rem > 3.5;
+
+      if (rem > 0.5) {
+        const ratio = Math.min(1, maxWalk / rem);
+        this.oppPosX += stepDx * ratio;
+        this.oppPosZ += stepDz * ratio;
+      }
+
+      if (isWalking) {
+        this.oppWalkPhase += Math.min(rem, maxWalk) * 0.085;
+      }
+
+      // Face table / cue ball (or look toward player if player walked close in 1P), blended with walking heading
+      const playerVeryClose = Math.hypot(camX - this.oppPosX, camZ - this.oppPosZ) < 260 && this.camera.position.y < 140;
+      const lookTx = playerVeryClose ? camX : cueBall ? cueBall.x * 0.5 : 0;
+      const lookTz = playerVeryClose ? camZ : cueBall ? cueBall.y * 0.35 : 0;
+      const faceTableYaw = Math.atan2(lookTx - this.oppPosX, lookTz - this.oppPosZ);
+      const walkYaw = isWalking ? Math.atan2(stepDx, stepDz) : faceTableYaw;
+
+      let targetYaw = faceTableYaw;
+      if (isWalking && rem > 18) {
+        let diff = walkYaw - faceTableYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        targetYaw = faceTableYaw + diff * 0.55;
+      }
+      let yawDelta = targetYaw - this.oppYaw;
+      while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+      while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+      this.oppYaw += yawDelta * Math.min(1, dt * 8.5);
+
+      const walkBob = isWalking
+        ? Math.abs(Math.sin(this.oppWalkPhase)) * 2.6
+        : Math.sin(this.elapsed * 2.2) * 1.4;
+      this.opponentGroup.position.set(this.oppPosX, walkBob, this.oppPosZ);
+      this.opponentGroup.rotation.y = this.oppYaw;
+
+      // Animate legs & arms during stride, plus shot gesture
+      const legSwing = isWalking ? Math.sin(this.oppWalkPhase) * 0.46 : 0;
+      if (this.oppLegLNode) {
+        const qL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), legSwing);
+        this.oppLegLNode.quaternion.copy(this.oppLegLRestQuat).multiply(qL);
+      }
+      if (this.oppLegRNode) {
+        const qR = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -legSwing);
+        this.oppLegRNode.quaternion.copy(this.oppLegRRestQuat).multiply(qR);
+      }
+
+      if (this.oppHeadNode) {
+        let headDiff = faceTableYaw - this.oppYaw;
+        while (headDiff > Math.PI) headDiff -= Math.PI * 2;
+        while (headDiff < -Math.PI) headDiff += Math.PI * 2;
+        this.oppHeadNode.rotation.y = THREE.MathUtils.clamp(headDiff * 0.65, -0.52, 0.52);
+      }
+
       if (this.oppActionTimer > 0) {
         this.oppActionTimer = Math.max(0, this.oppActionTimer - dt);
         if (this.oppArmRNode) {
@@ -2869,7 +3662,12 @@ export class Scene3DRenderer {
           this.oppArmRNode.quaternion.copy(this.oppArmRRestQuat).multiply(qLift);
         }
       } else if (this.oppArmRNode) {
-        this.oppArmRNode.quaternion.copy(this.oppArmRRestQuat);
+        const armSwing = isWalking ? -legSwing * 0.55 : 0;
+        const qArm = new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(1, 0, 0),
+          armSwing
+        );
+        this.oppArmRNode.quaternion.copy(this.oppArmRRestQuat).multiply(qArm);
       }
     }
 
@@ -2961,7 +3759,8 @@ export class Scene3DRenderer {
           state.pockets,
           state.surfaces,
           cueDef.cueMassMult,
-          state.pullPower
+          state.pullPower,
+          state.playerMods.ghostCuePass
         );
 
         const playerBallsLeft = state.balls.some((b) => b.owner === 'player' && !b.pocketed);
@@ -3089,8 +3888,10 @@ export class Scene3DRenderer {
       );
     }
 
-    this.controls.update();
-    this.backWallGroup.visible = this.camera.position.z > -125;
+    if (!this.walkFirstPerson) {
+      this.controls.update();
+    }
+    this.backWallGroup.visible = this.camera.position.z > -365;
 
     const savedX = this.camera.position.x;
     const savedY = this.camera.position.y;

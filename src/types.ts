@@ -49,6 +49,9 @@ export interface Ball {
   railBounces: number;
   portalCooldown: number;
   parasiteUsed: boolean;
+  isTempCueClone?: boolean;
+  ghostPassLeft?: number;
+  ghostPhasedBallId?: number;
   qx: number;
   qy: number;
   qz: number;
@@ -136,7 +139,13 @@ export type SabotageId =
   | 'padlock'
   | 'smoke'
   | 'saw'
-  | 'magnet_pulse';
+  | 'magnet_pulse'
+  | 'super_potencia'
+  | 'clone_branca'
+  | 'mao_boba'
+  | 'passe_fantasma'
+  | 'bola_extra_rival'
+  | 'pano_mancha';
 
 export interface SabotageDef {
   id: SabotageId;
@@ -203,6 +212,9 @@ export interface TurnModifiers {
   blindSmoke: boolean;
   magnetPull: number; // 0 = none, 0.65 = light (Caramelo), 1.0 = pocket magnet, stacks to 1.65!
   drankThisTurn: boolean;
+  superPower: boolean;
+  multiCue: boolean;
+  ghostCuePass: boolean;
 }
 
 export interface ShotReport {
@@ -231,6 +243,7 @@ export type GamePhase =
   | 'intro_duel'
   | 'player_aim'
   | 'selecting_pocket'
+  | 'selecting_stain'
   | 'enemy_thinking'
   | 'simulating'
   | 'aftermath'

@@ -6,6 +6,11 @@
     "androidScheme": "https"
   },
   "android": {
-    "backgroundColor": "#090a08"
+    "backgroundColor": "#070908"
+  },
+  "plugins": {
+    "ScreenOrientation": {
+      "orientation": "landscape"
+    }
   }
 }

@@ -548,7 +548,11 @@ function stepPhysicsSub(
       sound.playPocket(pk.kind === 'gold', pk.x);
 
       if (b.owner === 'cue') {
-        report.cueScratched = true;
+        if (!b.isTempCueClone) {
+          report.cueScratched = true;
+        } else {
+          cb?.onSpark?.(pk.x, pk.y, '#38bdf8');
+        }
       } else {
         report.pocketedOwners.push({
           owner: b.owner,
@@ -587,7 +591,7 @@ function stepPhysicsSub(
           b.vx -= (1 + rest) * vn * nx;
           b.vy -= (1 + rest) * vn * ny;
           sound.playRailHit(Math.abs(vn), pin.spikes ? 'spikes' : 'normal', pin.x);
-          if (pin.spikes && b.owner === 'cue' && Math.abs(vn) > 125) {
+          if (pin.spikes && b.owner === 'cue' && !b.isTempCueClone && Math.abs(vn) > 125) {
             report.hitSpikeRail = true;
             cb?.onSpark?.(pin.x + nx * pin.radius, pin.y + ny * pin.radius, '#ef4444');
           }
@@ -667,7 +671,7 @@ function stepPhysicsSub(
               sound.playRailHit(Math.abs(vn), railKind, cx);
               if (railKind === 'rubber') {
                 cb?.onSpark?.(cx, cy, '#fb923c');
-              } else if (railKind === 'spikes' && b.owner === 'cue' && Math.abs(vn) > 145) {
+              } else if (railKind === 'spikes' && b.owner === 'cue' && !b.isTempCueClone && Math.abs(vn) > 145) {
                 report.hitSpikeRail = true;
                 cb?.onSpark?.(cx, cy, '#ef4444');
               }
@@ -758,6 +762,31 @@ function stepPhysicsSub(
       const dist = Math.hypot(dx, dy);
       const minDist = a.radius + b.radius;
 
+      // Passe Fantasma: Cue ball phases cleanly through the FIRST non-cue ball it touches!
+      if (a.owner === 'cue' || b.owner === 'cue') {
+        const cueSide = a.owner === 'cue' ? a : b;
+        const objSide = a.owner === 'cue' ? b : a;
+        if (objSide.owner === 'cue') {
+          // Temporary cue clones pass smoothly through the primary cue ball at spawn spread
+          if (a.isTempCueClone || b.isTempCueClone) continue;
+        } else if ((cueSide.ghostPassLeft ?? 0) > 0) {
+          if ((cueSide.ghostPhasedBallId ?? -1) === -1 && dist < minDist) {
+            cueSide.ghostPhasedBallId = objSide.id;
+            cb?.onSpark?.(objSide.x, objSide.y, '#6ee7b7');
+            continue;
+          }
+          if (cueSide.ghostPhasedBallId === objSide.id) {
+            if (dist >= minDist + 2.5) {
+              cueSide.ghostPassLeft = 0;
+            }
+            continue;
+          } else if ((cueSide.ghostPhasedBallId ?? -1) !== -1 && dist < minDist) {
+            // Reached the second distinct ball -> consume ghost pass and collide at full force!
+            cueSide.ghostPassLeft = 0;
+          }
+        }
+      }
+
       if (dist < minDist) {
         const nx = dist > 0.0001 ? dx / dist : 1;
         const ny = dist > 0.0001 ? dy / dist : 0;
@@ -775,10 +804,18 @@ function stepPhysicsSub(
 
         if (relVn > 0) {
           if (report.firstHitOwner === null && (a.owner === 'cue' || b.owner === 'cue')) {
+            const cueRef = a.owner === 'cue' ? a : b;
             const other = a.owner === 'cue' ? b : a;
-            report.firstHitOwner = other.owner;
-            if (other.mutation === 'ghost') {
-              report.firstHitGhostBypass = true;
+            // Side cue clones only register favorable first hits so they never ruin a clean primary center shot!
+            if (
+              !cueRef.isTempCueClone ||
+              other.owner === shooterBallOwner ||
+              other.mutation === 'ghost'
+            ) {
+              report.firstHitOwner = other.owner;
+              if (other.mutation === 'ghost') {
+                report.firstHitGhostBypass = true;
+              }
             }
           }
 
@@ -928,7 +965,8 @@ export function computeAimPreview(
   pockets?: PocketState[],
   liveSurfaces?: SurfaceZone[],
   cueMass = 1.0,
-  powerNorm = 0.58
+  powerNorm = 0.58,
+  ghostCuePass = false
 ): AimPreviewResult {
   // Always march full table distance (up to 840u) for honest legality detection, then clip draw points to maxDist!
   const fullTraceDist = Math.max(maxDist, 840);
@@ -950,6 +988,7 @@ export function computeAimPreview(
   let traveled = 0;
   let hitBall: Ball | null = null;
   let hitSpikeHazard = false;
+  let skippedBallId = -1;
 
   const poly = table.polygon;
 
@@ -986,9 +1025,34 @@ export function computeAimPreview(
     let segHitWallOrPin = false;
     let segSpike = false;
 
-    // 1. Balls
+    // 1. Balls (if Passe Fantasma is active, skip the first intersected ball!)
+    if (ghostCuePass && skippedBallId === -1) {
+      let firstSkipId = -1;
+      let firstSkipT = segLen + 999;
+      for (const b of balls) {
+        if (b.pocketed || b.id === cueBall.id) continue;
+        const ocX = b.x - curX;
+        const ocY = b.y - curY;
+        const proj = ocX * dirX + ocY * dirY;
+        if (proj <= 0 || proj > segLen + b.radius + cueBall.radius) continue;
+        const perpSq = ocX * ocX + ocY * ocY - proj * proj;
+        const sumR = cueBall.radius + b.radius;
+        if (perpSq < sumR * sumR) {
+          const thc = Math.sqrt(sumR * sumR - perpSq);
+          const t = proj - thc;
+          if (t >= 0 && t < segLen && t < firstSkipT) {
+            firstSkipT = t;
+            firstSkipId = b.id;
+          }
+        }
+      }
+      if (firstSkipId !== -1) {
+        skippedBallId = firstSkipId;
+      }
+    }
+
     for (const b of balls) {
-      if (b.pocketed || b.id === cueBall.id) continue;
+      if (b.pocketed || b.id === cueBall.id || b.id === skippedBallId) continue;
       const ocX = b.x - curX;
       const ocY = b.y - curY;
       const proj = ocX * dirX + ocY * dirY;

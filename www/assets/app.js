@@ -25241,29 +25241,29 @@ var LOADOUTS = [
   {
     id: "esquina",
     name: "Malandro de Esquina",
-    subtitle: "Equilibrado: Taco de Boteco, Chumbo + Ouro, Cigarro e Giz Batizado.",
+    subtitle: "Equilibrado: Taco de Boteco, Chumbo + Ouro, Mao Boba, Pano e Copo Sujo e Cigarro.",
     cash: 5,
     cue: "bar",
     deck: ["classic", "classic", "classic", "lead", "gold"],
-    items: ["cigarette", "bad_chalk"]
+    items: ["mao_boba", "pano_mancha", "cigarette"]
   },
   {
     id: "quebrador",
     name: "Quebrador de Mesa",
-    subtitle: "Brutal: Marreta de Chumbo, Polvora + Borracha, Cachaca e Serra.",
+    subtitle: "Brutal: Marreta de Chumbo, Polvora + Borracha, Coice Sobrenatural, Branca Tripla e Serra.",
     cash: 4,
     cue: "sledge",
     deck: ["classic", "classic", "lead", "explosive", "rubber"],
-    items: ["cachaca", "saw"]
+    items: ["super_potencia", "clone_branca", "saw"]
   },
   {
     id: "rato_efeito",
     name: "Rato de Sinuca",
-    subtitle: "Tatico: Taco Curvo (2.25x efeito), Fantasma + Imantada, Cadeado e Fumaca.",
+    subtitle: "Tatico: Taco Curvo (2.25x efeito), Fantasma + Imantada, Passe Fantasma, Bola Clandestina e Cadeado.",
     cash: 5,
     cue: "masse",
     deck: ["classic", "classic", "ghost", "magnet", "vampire"],
-    items: ["padlock", "smoke"]
+    items: ["passe_fantasma", "bola_extra_rival", "padlock"]
   }
 ];
 var BALL_MUTATIONS = {
@@ -25510,6 +25510,60 @@ var SABOTAGES = {
     color: "#06b6d4",
     icon: "IMA",
     desc: "Nesta tacada, todas as cacapas abertas puxam bolas do seu grupo."
+  },
+  super_potencia: {
+    id: "super_potencia",
+    name: "Coice do Capeta",
+    target: "self",
+    price: 4,
+    color: "#ff4500",
+    icon: "MAX",
+    desc: "Aumenta sobrenaturalmente a potencia (2.35x velocidade e impacto pesado) nesta tacada."
+  },
+  clone_branca: {
+    id: "clone_branca",
+    name: "Branca Tripla",
+    target: "self",
+    price: 5,
+    color: "#38bdf8",
+    icon: "3X",
+    desc: "Multiplica a Bola Branca em 3 em leque na tacada! Os 2 clones somem depois sem dar falta."
+  },
+  mao_boba: {
+    id: "mao_boba",
+    name: "Mao Boba",
+    target: "self",
+    price: 4,
+    color: "#22d3ee",
+    icon: "MAO",
+    desc: "Libera Bola na Mao na hora: arraste e mova a Bola Branca livremente pelo pano."
+  },
+  passe_fantasma: {
+    id: "passe_fantasma",
+    name: "Passe Fantasma",
+    target: "self",
+    price: 4,
+    color: "#6ee7b7",
+    icon: "PAS",
+    desc: "Faz a Bola Branca atravessar a primeira bola em que encostar sem colidir nem dar falta!"
+  },
+  bola_extra_rival: {
+    id: "bola_extra_rival",
+    name: "Bola Clandestina",
+    target: "opponent",
+    price: 5,
+    color: "#ef4444",
+    icon: "+1B",
+    desc: "Joga mais uma bola vermelha na mesa para o adversario ter que encacapar."
+  },
+  pano_mancha: {
+    id: "pano_mancha",
+    name: "Pano e Copo Sujo",
+    target: "match",
+    price: 4,
+    color: "#eab308",
+    icon: "PAN",
+    desc: "Limpa manchas da mesa e permite tocar no pano para colocar uma nova mancha (Cerveja, Oleo ou Gelo)."
   }
 };
 var RELICS = {
@@ -26570,7 +26624,11 @@ function stepPhysicsSub(dt, balls, table, pockets, surfaces, shooterBallOwner, m
       b.tractionTimer = 0;
       sound.playPocket(pk.kind === "gold", pk.x);
       if (b.owner === "cue") {
-        report.cueScratched = true;
+        if (!b.isTempCueClone) {
+          report.cueScratched = true;
+        } else {
+          cb?.onSpark?.(pk.x, pk.y, "#38bdf8");
+        }
       } else {
         report.pocketedOwners.push({
           owner: b.owner,
@@ -26607,7 +26665,7 @@ function stepPhysicsSub(dt, balls, table, pockets, surfaces, shooterBallOwner, m
           b.vx -= (1 + rest) * vn * nx;
           b.vy -= (1 + rest) * vn * ny;
           sound.playRailHit(Math.abs(vn), pin.spikes ? "spikes" : "normal", pin.x);
-          if (pin.spikes && b.owner === "cue" && Math.abs(vn) > 125) {
+          if (pin.spikes && b.owner === "cue" && !b.isTempCueClone && Math.abs(vn) > 125) {
             report.hitSpikeRail = true;
             cb?.onSpark?.(pin.x + nx * pin.radius, pin.y + ny * pin.radius, "#ef4444");
           }
@@ -26673,7 +26731,7 @@ function stepPhysicsSub(dt, balls, table, pockets, surfaces, shooterBallOwner, m
               sound.playRailHit(Math.abs(vn), railKind, cx);
               if (railKind === "rubber") {
                 cb?.onSpark?.(cx, cy, "#fb923c");
-              } else if (railKind === "spikes" && b.owner === "cue" && Math.abs(vn) > 145) {
+              } else if (railKind === "spikes" && b.owner === "cue" && !b.isTempCueClone && Math.abs(vn) > 145) {
                 report.hitSpikeRail = true;
                 cb?.onSpark?.(cx, cy, "#ef4444");
               }
@@ -26748,6 +26806,27 @@ function stepPhysicsSub(dt, balls, table, pockets, surfaces, shooterBallOwner, m
       const dy = b.y - a.y;
       const dist = Math.hypot(dx, dy);
       const minDist = a.radius + b.radius;
+      if (a.owner === "cue" || b.owner === "cue") {
+        const cueSide = a.owner === "cue" ? a : b;
+        const objSide = a.owner === "cue" ? b : a;
+        if (objSide.owner === "cue") {
+          if (a.isTempCueClone || b.isTempCueClone) continue;
+        } else if ((cueSide.ghostPassLeft ?? 0) > 0) {
+          if ((cueSide.ghostPhasedBallId ?? -1) === -1 && dist < minDist) {
+            cueSide.ghostPhasedBallId = objSide.id;
+            cb?.onSpark?.(objSide.x, objSide.y, "#6ee7b7");
+            continue;
+          }
+          if (cueSide.ghostPhasedBallId === objSide.id) {
+            if (dist >= minDist + 2.5) {
+              cueSide.ghostPassLeft = 0;
+            }
+            continue;
+          } else if ((cueSide.ghostPhasedBallId ?? -1) !== -1 && dist < minDist) {
+            cueSide.ghostPassLeft = 0;
+          }
+        }
+      }
       if (dist < minDist) {
         const nx = dist > 1e-4 ? dx / dist : 1;
         const ny = dist > 1e-4 ? dy / dist : 0;
@@ -26762,10 +26841,13 @@ function stepPhysicsSub(dt, balls, table, pockets, surfaces, shooterBallOwner, m
         const relVn = rvx * nx + rvy * ny;
         if (relVn > 0) {
           if (report.firstHitOwner === null && (a.owner === "cue" || b.owner === "cue")) {
+            const cueRef = a.owner === "cue" ? a : b;
             const other = a.owner === "cue" ? b : a;
-            report.firstHitOwner = other.owner;
-            if (other.mutation === "ghost") {
-              report.firstHitGhostBypass = true;
+            if (!cueRef.isTempCueClone || other.owner === shooterBallOwner || other.mutation === "ghost") {
+              report.firstHitOwner = other.owner;
+              if (other.mutation === "ghost") {
+                report.firstHitGhostBypass = true;
+              }
             }
           }
           const bMult = Math.max(
@@ -26861,7 +26943,7 @@ function stepPhysics(dt, balls, table, pockets, surfaces, shooter, magnetStrengt
   }
   return false;
 }
-function computeAimPreview(cueBall, angle, balls, table, maxDist, postDist, spinTop = 0, spinSide = 0, pockets, liveSurfaces, cueMass = 1, powerNorm = 0.58) {
+function computeAimPreview(cueBall, angle, balls, table, maxDist, postDist, spinTop = 0, spinSide = 0, pockets, liveSurfaces, cueMass = 1, powerNorm = 0.58, ghostCuePass = false) {
   const fullTraceDist = Math.max(maxDist, 840);
   const steps = 18;
   const segLen = fullTraceDist / steps;
@@ -26877,6 +26959,7 @@ function computeAimPreview(cueBall, angle, balls, table, maxDist, postDist, spin
   let traveled = 0;
   let hitBall = null;
   let hitSpikeHazard = false;
+  let skippedBallId = -1;
   const poly = table.polygon;
   for (let s = 0; s < steps; s++) {
     let swerveMult = 1;
@@ -26908,8 +26991,32 @@ function computeAimPreview(cueBall, angle, balls, table, maxDist, postDist, spin
     let segHitBall = null;
     let segHitWallOrPin = false;
     let segSpike = false;
+    if (ghostCuePass && skippedBallId === -1) {
+      let firstSkipId = -1;
+      let firstSkipT = segLen + 999;
+      for (const b of balls) {
+        if (b.pocketed || b.id === cueBall.id) continue;
+        const ocX = b.x - curX;
+        const ocY = b.y - curY;
+        const proj = ocX * dirX + ocY * dirY;
+        if (proj <= 0 || proj > segLen + b.radius + cueBall.radius) continue;
+        const perpSq = ocX * ocX + ocY * ocY - proj * proj;
+        const sumR = cueBall.radius + b.radius;
+        if (perpSq < sumR * sumR) {
+          const thc = Math.sqrt(sumR * sumR - perpSq);
+          const t = proj - thc;
+          if (t >= 0 && t < segLen && t < firstSkipT) {
+            firstSkipT = t;
+            firstSkipId = b.id;
+          }
+        }
+      }
+      if (firstSkipId !== -1) {
+        skippedBallId = firstSkipId;
+      }
+    }
     for (const b of balls) {
-      if (b.pocketed || b.id === cueBall.id) continue;
+      if (b.pocketed || b.id === cueBall.id || b.id === skippedBallId) continue;
       const ocX = b.x - curX;
       const ocY = b.y - curY;
       const proj = ocX * dirX + ocY * dirY;
@@ -31002,7 +31109,12 @@ var Scene3DRenderer = class {
   tvLight;
   slotMachineLight;
   lampBulbMat;
+  luminaireGroup = new Group();
+  luminaireMats = [];
+  luminaireCurOffset = new Vector3(0, 0, 0);
+  luminaireCurOpacity = 1;
   ceilingFanProp = null;
+  ceilingFanCurY = 245;
   railCoinsProp = null;
   gltfLoader = new GLTFLoader();
   gltfCache = /* @__PURE__ */ new Map();
@@ -31039,10 +31151,20 @@ var Scene3DRenderer = class {
   enemyTrickEntries = [];
   trickBurstAnims = [];
   oppActionTimer = 0;
-  oppPresence = 0;
   oppHeadNode = null;
+  oppArmLNode = null;
   oppArmRNode = null;
+  oppLegLNode = null;
+  oppLegRNode = null;
+  oppArmLRestQuat = new Quaternion();
   oppArmRRestQuat = new Quaternion();
+  oppLegLRestQuat = new Quaternion();
+  oppLegRRestQuat = new Quaternion();
+  oppStandbyCue = null;
+  oppPosX = 92;
+  oppPosZ = -316;
+  oppYaw = 0;
+  oppWalkPhase = 0;
   currentOppId = "";
   lastKnownOpponent = null;
   drunkWalkers = [];
@@ -31070,6 +31192,12 @@ var Scene3DRenderer = class {
   snapGoalPos = new Vector3();
   snapGoalTarget = new Vector3();
   activeSnap = "45";
+  walkFirstPerson = false;
+  fpYaw = 0;
+  fpPitch = -0.14;
+  walkBobPhase = 0;
+  botecoTourIdx = 0;
+  tmpSpherical = new Spherical();
   shakeIntensity = 0;
   flashIntensity = 0;
   elapsed = 0;
@@ -31082,6 +31210,7 @@ var Scene3DRenderer = class {
   cachedTop = 0;
   cachedW = 604;
   cachedH = 340;
+  forcedLandscape = false;
   constructor(container) {
     this.container = container;
     this.renderer = new WebGLRenderer({
@@ -31127,10 +31256,10 @@ var Scene3DRenderer = class {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.09;
     this.controls.screenSpacePanning = false;
-    this.controls.minDistance = 150;
-    this.controls.maxDistance = 920;
-    this.controls.minPolarAngle = 0.14;
-    this.controls.maxPolarAngle = 1.38;
+    this.controls.minDistance = 65;
+    this.controls.maxDistance = 960;
+    this.controls.minPolarAngle = 0.12;
+    this.controls.maxPolarAngle = 1.48;
     this.controls.zoomSpeed = 0.95;
     this.controls.rotateSpeed = 0.82;
     this.controls.panSpeed = 0.85;
@@ -31164,9 +31293,14 @@ var Scene3DRenderer = class {
     const barFill = new PointLight(16758123, 2.8, 760, 0);
     barFill.position.set(95, 130, -255);
     this.scene.add(barFill);
-    this.lampBulbMat = new MeshBasicMaterial({ color: 16771248 });
+    this.lampBulbMat = new MeshBasicMaterial({
+      color: 16771248,
+      transparent: true,
+      opacity: 1
+    });
     this.scene.add(this.backWallGroup);
     this.scene.add(this.envPropsGroup);
+    this.scene.add(this.luminaireGroup);
     this.scene.add(this.tableGroup);
     this.scene.add(this.railDecorGroup);
     this.scene.add(this.surfaceGroup);
@@ -31184,17 +31318,50 @@ var Scene3DRenderer = class {
     this.loadBotecoGlbAssets();
     this.handleResize();
     window.addEventListener("resize", () => this.handleResize());
+    window.addEventListener("orientationchange", () => {
+      setTimeout(() => this.handleResize(), 60);
+    });
+    window.visualViewport?.addEventListener("resize", () => this.handleResize());
+  }
+  clientToLocal(clientX, clientY) {
+    if (this.forcedLandscape) {
+      return {
+        x: clientY,
+        y: window.innerWidth - clientX
+      };
+    }
+    return {
+      x: clientX - this.cachedLeft,
+      y: clientY - this.cachedTop
+    };
+  }
+  elementRectLocal(el) {
+    const rect = el.getBoundingClientRect();
+    const center = this.clientToLocal(
+      rect.left + rect.width * 0.5,
+      rect.top + rect.height * 0.5
+    );
+    const w = el.offsetWidth || (this.forcedLandscape ? rect.height : rect.width);
+    const h = el.offsetHeight || (this.forcedLandscape ? rect.width : rect.height);
+    return {
+      left: center.x - w * 0.5,
+      top: center.y - h * 0.5,
+      width: w,
+      height: h,
+      cx: center.x,
+      cy: center.y
+    };
   }
   setTouchCameraMode(enabled) {
+    this.controls.touches = {
+      ONE: null,
+      TWO: null
+    };
     if (enabled) {
       this.controls.mouseButtons = {
         LEFT: MOUSE.ROTATE,
         MIDDLE: MOUSE.PAN,
         RIGHT: MOUSE.ROTATE
-      };
-      this.controls.touches = {
-        ONE: TOUCH.ROTATE,
-        TWO: TOUCH.DOLLY_PAN
       };
     } else {
       this.controls.mouseButtons = {
@@ -31202,13 +31369,76 @@ var Scene3DRenderer = class {
         MIDDLE: MOUSE.PAN,
         RIGHT: MOUSE.ROTATE
       };
-      this.controls.touches = {
-        ONE: null,
-        TWO: TOUCH.DOLLY_PAN
-      };
     }
   }
+  exitFirstPersonIfActive(restoreTargetToTable = true) {
+    if (!this.walkFirstPerson) return;
+    this.walkFirstPerson = false;
+    if (this.camera.fov !== 39) {
+      this.camera.fov = 39;
+      this.camera.updateProjectionMatrix();
+    }
+    if (restoreTargetToTable) {
+      this.controls.target.set(0, 6, -6);
+    } else {
+      const dir = new Vector3(
+        Math.sin(this.fpYaw) * Math.cos(this.fpPitch),
+        Math.sin(this.fpPitch),
+        -Math.cos(this.fpYaw) * Math.cos(this.fpPitch)
+      ).normalize();
+      this.controls.target.copy(this.camera.position).addScaledVector(dir, 220);
+      this.controls.target.y = MathUtils.clamp(this.controls.target.y, -20, 90);
+    }
+    this.controls.enabled = true;
+  }
+  enterFirstPersonWalk() {
+    this.snapTransition = 0;
+    this.walkFirstPerson = true;
+    this.activeSnap = "walk1p";
+    this.controls.enabled = false;
+    if (this.camera.fov !== 46) {
+      this.camera.fov = 46;
+      this.camera.updateProjectionMatrix();
+    }
+    let px2 = MathUtils.clamp(this.camera.position.x, -420, 420);
+    let pz2 = MathUtils.clamp(this.camera.position.z, -360, 295);
+    if (Math.abs(px2) < 352 && Math.abs(pz2) < 204) {
+      const penX = 352 - Math.abs(px2);
+      const penZ = 204 - Math.abs(pz2);
+      if (penZ <= penX) {
+        pz2 = pz2 >= 0 ? 228 : -228;
+      } else {
+        px2 = px2 >= 0 ? 372 : -372;
+      }
+    }
+    if (this.camera.position.y > 140 && Math.hypot(px2, pz2) < 60) {
+      px2 = 0;
+      pz2 = 236;
+    }
+    this.camera.position.set(px2, 68, pz2);
+    this.fpYaw = Math.atan2(-px2, pz2);
+    this.fpPitch = -0.15;
+    this.applyFirstPersonLook();
+  }
+  toggleFirstPersonWalk() {
+    if (this.walkFirstPerson) {
+      this.exitFirstPersonIfActive(false);
+      this.activeSnap = "free";
+      return false;
+    }
+    this.enterFirstPersonWalk();
+    return true;
+  }
+  applyFirstPersonLook() {
+    const cosP = Math.cos(this.fpPitch);
+    const lx = this.camera.position.x + Math.sin(this.fpYaw) * cosP * 80;
+    const ly = this.camera.position.y + Math.sin(this.fpPitch) * 80;
+    const lz = this.camera.position.z - Math.cos(this.fpYaw) * cosP * 80;
+    this.controls.target.set(lx, ly, lz);
+    this.camera.lookAt(lx, ly, lz);
+  }
   snapCamera45() {
+    this.exitFirstPersonIfActive(true);
     this.activeSnap = "45";
     const aspectBoost = this.camera.aspect < 1.55 ? (1.55 - this.camera.aspect) * 165 : 0;
     this.snapGoalTarget.set(0, 6, -6);
@@ -31216,6 +31446,7 @@ var Scene3DRenderer = class {
     this.snapTransition = 1;
   }
   snapCameraCue(aimAngle, cueBall) {
+    this.exitFirstPersonIfActive(true);
     this.activeSnap = "cue";
     const cx = cueBall ? cueBall.x : -175;
     const cy = cueBall ? cueBall.y : 0;
@@ -31226,12 +31457,139 @@ var Scene3DRenderer = class {
     this.snapTransition = 1;
   }
   snapCameraTop() {
+    this.exitFirstPersonIfActive(true);
     this.activeSnap = "top";
     this.snapGoalTarget.set(0, 2, 0);
-    this.snapGoalPos.set(0, 610, 78);
+    this.snapGoalPos.set(0, 640, 44);
     this.snapTransition = 1;
   }
+  snapCameraSide(side) {
+    this.exitFirstPersonIfActive(true);
+    this.activeSnap = side;
+    const aspectBoost = this.camera.aspect < 1.55 ? (1.55 - this.camera.aspect) * 120 : 0;
+    if (side === "west") {
+      this.snapGoalTarget.set(-12, 6, 0);
+      this.snapGoalPos.set(-545 - aspectBoost * 0.6, 365 + aspectBoost * 0.5, 0);
+    } else if (side === "east") {
+      this.snapGoalTarget.set(12, 6, 0);
+      this.snapGoalPos.set(545 + aspectBoost * 0.6, 365 + aspectBoost * 0.5, 0);
+    } else {
+      this.snapGoalTarget.set(0, 6, 6);
+      this.snapGoalPos.set(0, 478 + aspectBoost * 0.65, -468 - aspectBoost * 0.7);
+    }
+    this.snapTransition = 1;
+  }
+  snapCameraBotecoTour() {
+    this.exitFirstPersonIfActive(true);
+    this.activeSnap = "bar";
+    const spots = [
+      { label: "SALAO DO BOTECO", pos: [-355, 208, 345], target: [45, 22, -145] },
+      { label: "CAO CARAMELO E PORTA DA RUA", pos: [-95, 58, -150], target: [-235, -34, -365] },
+      { label: "CACA NIQUEL E GATO DE RUA", pos: [175, 76, -108], target: [355, -18, -288] },
+      { label: "MESA DE LITRAO E CADEIRAS", pos: [-185, 78, -92], target: [-372, -26, -268] }
+    ];
+    const chosen = spots[this.botecoTourIdx % spots.length];
+    this.botecoTourIdx++;
+    this.snapGoalPos.set(...chosen.pos);
+    this.snapGoalTarget.set(...chosen.target);
+    this.snapTransition = 1;
+    return chosen.label;
+  }
+  orbitStepSmooth(deltaYaw) {
+    if (this.walkFirstPerson) {
+      this.fpYaw += deltaYaw;
+      this.applyFirstPersonLook();
+      return;
+    }
+    const baseTarget = this.snapTransition > 0.05 ? this.snapGoalTarget.clone() : this.controls.target.clone();
+    const basePos = this.snapTransition > 0.05 ? this.snapGoalPos.clone() : this.camera.position.clone();
+    const offset = basePos.sub(baseTarget);
+    offset.applyAxisAngle(new Vector3(0, 1, 0), deltaYaw);
+    this.snapGoalTarget.copy(baseTarget);
+    this.snapGoalPos.copy(baseTarget).add(offset);
+    this.activeSnap = "free";
+    this.snapTransition = 1;
+  }
+  lookOrOrbitByScreenDelta(dxPx, dyPx) {
+    if (this.walkFirstPerson) {
+      this.fpYaw += dxPx * 52e-4;
+      this.fpPitch = MathUtils.clamp(this.fpPitch - dyPx * 46e-4, -0.88, 0.72);
+      this.applyFirstPersonLook();
+      return;
+    }
+    this.snapTransition = 0;
+    this.activeSnap = "free";
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    this.tmpSpherical.setFromVector3(offset);
+    this.tmpSpherical.theta -= dxPx * 68e-4;
+    this.tmpSpherical.phi = MathUtils.clamp(
+      this.tmpSpherical.phi - dyPx * 56e-4,
+      0.12,
+      1.48
+    );
+    this.tmpSpherical.radius = MathUtils.clamp(this.tmpSpherical.radius, 65, 960);
+    offset.setFromSpherical(this.tmpSpherical);
+    this.camera.position.copy(this.controls.target).add(offset);
+  }
+  zoomByFactor(factor) {
+    if (this.walkFirstPerson) {
+      this.camera.fov = MathUtils.clamp(this.camera.fov * factor, 26, 54);
+      this.camera.updateProjectionMatrix();
+      return;
+    }
+    this.snapTransition = 0;
+    if (this.activeSnap !== "free") this.activeSnap = "free";
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const curLen = Math.max(1, offset.length());
+    const nextLen = MathUtils.clamp(curLen * factor, 65, 960);
+    offset.multiplyScalar(nextLen / curLen);
+    this.camera.position.copy(this.controls.target).add(offset);
+  }
+  isPointNearTableOrCue(clientX, clientY, cueBall) {
+    if (cueBall) {
+      const cProj = this.projectTableToScreen(cueBall.x, cueBall.y, cueBall.radius);
+      const loc = this.clientToLocal(clientX, clientY);
+      if (cProj.visible && Math.hypot(loc.x - cProj.x, loc.y - cProj.y) <= 115) {
+        return true;
+      }
+    }
+    const pt = this.screenToTable(clientX, clientY);
+    if (!pt) return false;
+    return Math.abs(pt[0]) <= 362 && Math.abs(pt[1]) <= 208;
+  }
   panBy(rightDelta, forwardDelta) {
+    if (this.walkFirstPerson) {
+      const fwdX = Math.sin(this.fpYaw);
+      const fwdZ = -Math.cos(this.fpYaw);
+      const rightX = Math.cos(this.fpYaw);
+      const rightZ = Math.sin(this.fpYaw);
+      let nx = MathUtils.clamp(
+        this.camera.position.x + rightX * rightDelta + fwdX * forwardDelta,
+        -465,
+        465
+      );
+      let nz = MathUtils.clamp(
+        this.camera.position.z + rightZ * rightDelta + fwdZ * forwardDelta,
+        -445,
+        335
+      );
+      if (Math.abs(nx) < 348 && Math.abs(nz) < 198) {
+        const penX = 348 - Math.abs(nx);
+        const penZ = 198 - Math.abs(nz);
+        if (penX < penZ) {
+          nx = nx >= 0 ? 348 : -348;
+        } else {
+          nz = nz >= 0 ? 198 : -198;
+        }
+      }
+      const moved = Math.hypot(nx - this.camera.position.x, nz - this.camera.position.z);
+      if (moved > 0.05) {
+        this.walkBobPhase += moved * 0.075;
+      }
+      this.camera.position.set(nx, 68 + Math.sin(this.walkBobPhase) * 1.6, nz);
+      this.applyFirstPersonLook();
+      return;
+    }
     this.snapTransition = 0;
     this.activeSnap = "free";
     const fwd = new Vector3();
@@ -31241,8 +31599,8 @@ var Scene3DRenderer = class {
     fwd.normalize();
     const right = new Vector3(-fwd.z, 0, fwd.x);
     const move = new Vector3().addScaledVector(right, rightDelta).addScaledVector(fwd, forwardDelta);
-    const nextTx = MathUtils.clamp(this.controls.target.x + move.x, -365, 365);
-    const nextTz = MathUtils.clamp(this.controls.target.z + move.z, -245, 245);
+    const nextTx = MathUtils.clamp(this.controls.target.x + move.x, -460, 460);
+    const nextTz = MathUtils.clamp(this.controls.target.z + move.z, -425, 320);
     const actualDx = nextTx - this.controls.target.x;
     const actualDz = nextTz - this.controls.target.z;
     this.controls.target.x = nextTx;
@@ -31251,6 +31609,11 @@ var Scene3DRenderer = class {
     this.camera.position.z += actualDz;
   }
   orbitYawBy(deltaYaw) {
+    if (this.walkFirstPerson) {
+      this.fpYaw += deltaYaw;
+      this.applyFirstPersonLook();
+      return;
+    }
     this.snapTransition = 0;
     this.activeSnap = "free";
     const offset = this.camera.position.clone().sub(this.controls.target);
@@ -31266,13 +31629,36 @@ var Scene3DRenderer = class {
     return { x, y, visible };
   }
   handleResize() {
-    const rect = this.container.getBoundingClientRect();
-    const w = Math.max(320, rect.width || window.innerWidth);
-    const h = Math.max(200, rect.height || window.innerHeight);
-    this.cachedLeft = rect.left;
-    this.cachedTop = rect.top;
-    this.cachedW = w;
-    this.cachedH = h;
+    const appEl = document.getElementById("app");
+    const vw = Math.max(200, window.innerWidth);
+    const vh = Math.max(200, window.innerHeight);
+    this.forcedLandscape = vw < vh;
+    if (appEl) {
+      appEl.classList.toggle("force-landscape", this.forcedLandscape);
+      if (this.forcedLandscape) {
+        appEl.style.width = `${vh}px`;
+        appEl.style.height = `${vw}px`;
+        appEl.style.transform = `translateX(${vw}px) rotate(90deg)`;
+      } else {
+        appEl.style.width = "";
+        appEl.style.height = "";
+        appEl.style.transform = "";
+      }
+    }
+    if (this.forcedLandscape) {
+      this.cachedLeft = 0;
+      this.cachedTop = 0;
+      this.cachedW = Math.max(320, this.container.clientWidth || vh);
+      this.cachedH = Math.max(200, this.container.clientHeight || vw);
+    } else {
+      const rect = this.container.getBoundingClientRect();
+      this.cachedLeft = rect.left;
+      this.cachedTop = rect.top;
+      this.cachedW = Math.max(320, this.container.clientWidth || rect.width || vw);
+      this.cachedH = Math.max(200, this.container.clientHeight || rect.height || vh);
+    }
+    const w = this.cachedW;
+    const h = this.cachedH;
     const aspect2 = w / h;
     this.internalH = h < 500 ? 380 : 430;
     this.internalW = Math.max(360, Math.round(this.internalH * aspect2));
@@ -31773,26 +32159,37 @@ var Scene3DRenderer = class {
     underPoolMesh.rotation.x = -Math.PI / 2;
     underPoolMesh.position.set(0, -101.4, 0);
     this.scene.add(underPoolMesh);
-    const ironMat = new MeshBasicMaterial({ color: 1447958 });
-    const brassBarMat = new MeshLambertMaterial({ color: 9202994 });
+    const ironMat = new MeshBasicMaterial({
+      color: 1447958,
+      transparent: true,
+      opacity: 1
+    });
+    const brassBarMat = new MeshLambertMaterial({
+      color: 9202994,
+      transparent: true,
+      opacity: 1
+    });
     const shadeMat = new MeshLambertMaterial({
       color: 1786668,
-      side: DoubleSide
+      side: DoubleSide,
+      transparent: true,
+      opacity: 1
     });
+    this.luminaireMats = [ironMat, brassBarMat, shadeMat, this.lampBulbMat];
     const crossBar = new Mesh(new CylinderGeometry(2.6, 2.6, 310, 6), brassBarMat);
     crossBar.rotation.z = Math.PI / 2;
     crossBar.position.set(0, 392, 0);
-    this.scene.add(crossBar);
+    this.luminaireGroup.add(crossBar);
     for (const lx of [-145, 145]) {
       const cord = new Mesh(new CylinderGeometry(1.6, 1.6, 140, 5), ironMat);
       cord.position.set(lx, 458, 0);
-      this.scene.add(cord);
+      this.luminaireGroup.add(cord);
       const shade = new Mesh(new ConeGeometry(66, 30, 10, 1, true), shadeMat);
       shade.position.set(lx, 376, 0);
-      this.scene.add(shade);
+      this.luminaireGroup.add(shade);
       const bulb = new Mesh(new SphereGeometry(11, 7, 6), this.lampBulbMat);
       bulb.position.set(lx, 364, 0);
-      this.scene.add(bulb);
+      this.luminaireGroup.add(bulb);
     }
   }
   buildInteractiveChalkMesh() {
@@ -31822,15 +32219,14 @@ var Scene3DRenderer = class {
     this.interactiveChalkGroup.position.copy(this.chalkHomePos);
   }
   isInteractiveChalkAtScreen(clientX, clientY) {
-    const localX = clientX - this.cachedLeft;
-    const localY = clientY - this.cachedTop;
+    const loc = this.clientToLocal(clientX, clientY);
     this.projVec.copy(this.interactiveChalkGroup.position);
     this.projVec.y += 4.5;
     this.projVec.project(this.camera);
     if (this.projVec.z < -1 || this.projVec.z > 1) return false;
     const sx = (this.projVec.x * 0.5 + 0.5) * this.cachedW;
     const sy = (-this.projVec.y * 0.5 + 0.5) * this.cachedH;
-    return Math.hypot(localX - sx, localY - sy) <= 28;
+    return Math.hypot(loc.x - sx, loc.y - sy) <= 28;
   }
   triggerInteractiveChalk() {
     this.chalkAnimTimer = 0.88;
@@ -32479,6 +32875,98 @@ var Scene3DRenderer = class {
         tooth.rotation.z = a - Math.PI / 2;
         g.add(tooth);
       }
+    } else if (id === "super_potencia") {
+      const shell = new Mesh(
+        new CylinderGeometry(4.2, 4.2, 13.5, 8),
+        new MeshLambertMaterial({ color: 14427686 })
+      );
+      shell.position.y = 13.2;
+      const brassBase = new Mesh(
+        new CylinderGeometry(4.5, 4.5, 4.5, 8),
+        new MeshLambertMaterial({ color: 15381256 })
+      );
+      brassBase.position.y = 8.4;
+      const bolt = new Mesh(
+        new OctahedronGeometry(4.2, 0),
+        new MeshBasicMaterial({ color: 16638023 })
+      );
+      bolt.position.y = 22;
+      g.add(brassBase, shell, bolt);
+    } else if (id === "clone_branca") {
+      const matW = new MeshLambertMaterial({
+        color: 16777215,
+        emissive: 947344
+      });
+      for (const [ox, oy, oz, rad] of [
+        [-4.2, 10.2, 2.2, 4.1],
+        [4.2, 10.2, 2.2, 4.1],
+        [0, 16.5, 0, 4.6]
+      ]) {
+        const sp = new Mesh(new IcosahedronGeometry(rad, 1), matW);
+        sp.position.set(ox, oy, oz);
+        g.add(sp);
+      }
+    } else if (id === "mao_boba") {
+      const stem = new Mesh(
+        new CylinderGeometry(2, 3.2, 10.5, 6),
+        new MeshLambertMaterial({ color: 561586 })
+      );
+      stem.position.y = 11;
+      const ball = new Mesh(
+        new IcosahedronGeometry(4.8, 1),
+        new MeshBasicMaterial({ color: 14742270 })
+      );
+      ball.position.y = 18.8;
+      const halo = new Mesh(
+        new TorusGeometry(6.4, 0.9, 5, 12),
+        new MeshBasicMaterial({ color: 2282478 })
+      );
+      halo.rotation.x = Math.PI / 2;
+      halo.position.y = 18.8;
+      g.add(stem, ball, halo);
+    } else if (id === "passe_fantasma") {
+      const crystal = new Mesh(
+        new OctahedronGeometry(6.5, 0),
+        new MeshBasicMaterial({
+          color: 7268279,
+          transparent: true,
+          opacity: 0.82
+        })
+      );
+      crystal.scale.set(0.85, 1.55, 0.85);
+      crystal.position.y = 15.5;
+      g.add(crystal);
+    } else if (id === "bola_extra_rival") {
+      const stand = new Mesh(
+        new CylinderGeometry(3.4, 4.6, 6.5, 6),
+        new MeshLambertMaterial({ color: 2565930 })
+      );
+      stand.position.y = 9;
+      const redBall = new Mesh(
+        new IcosahedronGeometry(5.6, 1),
+        new MeshLambertMaterial({ color: 14427686, emissive: 4524554 })
+      );
+      redBall.position.y = 16.5;
+      g.add(stand, redBall);
+    } else if (id === "pano_mancha") {
+      const glass = new Mesh(
+        new CylinderGeometry(4.2, 3.5, 11.5, 8),
+        new MeshLambertMaterial({ color: 14251782 })
+      );
+      glass.position.set(1.2, 12.2, 0);
+      glass.rotation.z = -0.22;
+      const foam = new Mesh(
+        new CylinderGeometry(4.4, 4.2, 2.8, 8),
+        new MeshBasicMaterial({ color: 16708551 })
+      );
+      foam.position.set(2.4, 17.8, 0);
+      foam.rotation.z = -0.22;
+      const rag = new Mesh(
+        new BoxGeometry(9.5, 2.2, 7.5),
+        new MeshLambertMaterial({ color: 14870768 })
+      );
+      rag.position.set(-2.2, 7.4, 2);
+      g.add(rag, glass, foam);
     } else {
       const arch = new Mesh(
         new TorusGeometry(6.6, 2.3, 6, 12, Math.PI),
@@ -32645,8 +33133,9 @@ var Scene3DRenderer = class {
     });
   }
   findTrickPropAtScreen(clientX, clientY) {
-    const localX = clientX - this.cachedLeft;
-    const localY = clientY - this.cachedTop;
+    const loc = this.clientToLocal(clientX, clientY);
+    const localX = loc.x;
+    const localY = loc.y;
     let best = null;
     let bestDist = 28;
     const testList = (entries, actor) => {
@@ -32892,17 +33381,25 @@ var Scene3DRenderer = class {
     this.currentOppId = opp.id;
     this.clearGroup(this.opponentGroup);
     this.oppHeadNode = null;
+    this.oppArmLNode = null;
     this.oppArmRNode = null;
+    this.oppLegLNode = null;
+    this.oppLegRNode = null;
+    this.oppStandbyCue = null;
     const glbKey = opp.id === "o_crupie" ? "rival_suit.glb" : opp.id === "ze_ficha" ? "rival_casual.glb" : "rival_worker.glb";
     const gltf = this.gltfCache.get(glbKey);
     if (gltf) {
       const clone2 = clone(gltf.scene);
       const bones = this.poseHumanoidRelaxed(clone2, false);
       this.oppHeadNode = bones.head ?? null;
+      this.oppArmLNode = bones.armL ?? null;
       this.oppArmRNode = bones.armR ?? null;
-      if (this.oppArmRNode) {
-        this.oppArmRRestQuat.copy(this.oppArmRNode.quaternion);
-      }
+      this.oppLegLNode = bones.legL ?? null;
+      this.oppLegRNode = bones.legR ?? null;
+      if (this.oppArmLNode) this.oppArmLRestQuat.copy(this.oppArmLNode.quaternion);
+      if (this.oppArmRNode) this.oppArmRRestQuat.copy(this.oppArmRNode.quaternion);
+      if (this.oppLegLNode) this.oppLegLRestQuat.copy(this.oppLegLNode.quaternion);
+      if (this.oppLegRNode) this.oppLegRRestQuat.copy(this.oppLegRNode.quaternion);
       clone2.traverse((ch) => {
         const m = ch;
         if (m.isMesh && m.material && !Array.isArray(m.material)) {
@@ -32911,7 +33408,7 @@ var Scene3DRenderer = class {
             m.material = new MeshBasicMaterial({ color: opp.eyeColor });
           } else {
             const mat = srcMat.clone();
-            mat.color.multiplyScalar(0.75);
+            mat.color.multiplyScalar(0.82);
             m.material = mat;
           }
         }
@@ -32919,9 +33416,21 @@ var Scene3DRenderer = class {
       const wrap = this.normalizeToFloor(clone2, 192);
       wrap.position.set(0, -102, 0);
       this.opponentGroup.add(wrap);
+      const standbyCue = new Mesh(
+        new CylinderGeometry(1.1, 1.9, 156, 6),
+        new MeshLambertMaterial({ color: 10251067 })
+      );
+      standbyCue.position.set(-28, -24, 14);
+      standbyCue.rotation.z = -0.07;
+      this.opponentGroup.add(standbyCue);
+      this.oppStandbyCue = standbyCue;
+      this.opponentGroup.visible = true;
+    } else {
+      this.opponentGroup.visible = false;
     }
-    this.oppPresence = 0;
-    this.opponentGroup.visible = false;
+    this.oppPosX = 92;
+    this.oppPosZ = -316;
+    this.oppYaw = 0;
   }
   triggerOpponentGesture() {
     this.oppActionTimer = 0.8;
@@ -33027,7 +33536,8 @@ var Scene3DRenderer = class {
       }
       const visible = !b.pocketed || b.pocketAnim < 1;
       mesh.visible = visible;
-      if (ring) ring.visible = !b.pocketed && b.owner !== "cue";
+      const showCueSpecialGlow = b.owner === "cue" && Boolean(b.isTempCueClone || (b.ghostPassLeft ?? 0) > 0);
+      if (ring) ring.visible = !b.pocketed && (b.owner !== "cue" || showCueSpecialGlow);
       if (visible) {
         const scale = b.pocketed ? Math.max(0.15, 1 - b.pocketAnim * 0.85) : 1;
         mesh.scale.setScalar(b.radius * scale);
@@ -33055,6 +33565,8 @@ var Scene3DRenderer = class {
             rMat.color.setHex(15680580);
           } else if (b.owner === "eight") {
             rMat.color.setHex(16777215);
+          } else if (b.owner === "cue") {
+            rMat.color.setHex(b.isTempCueClone ? 3718648 : 7268279);
           }
         }
       }
@@ -33090,8 +33602,9 @@ var Scene3DRenderer = class {
   }
   screenToTable(clientX, clientY) {
     if (this.cachedW <= 0 || this.cachedH <= 0) return null;
-    const ndcX = (clientX - this.cachedLeft) / this.cachedW * 2 - 1;
-    const ndcY = -((clientY - this.cachedTop) / this.cachedH) * 2 + 1;
+    const loc = this.clientToLocal(clientX, clientY);
+    const ndcX = loc.x / this.cachedW * 2 - 1;
+    const ndcY = -(loc.y / this.cachedH) * 2 + 1;
     this.raycaster.setFromCamera(new Vector2(ndcX, ndcY), this.camera);
     const hit = new Vector3();
     const ok = this.raycaster.ray.intersectPlane(this.tablePlane, hit);
@@ -33116,16 +33629,132 @@ var Scene3DRenderer = class {
     const pt = this.screenToTable(clientX, clientY);
     if (!pt) return null;
     for (const pk of state.pockets) {
-      if (pk.kind === "normal" && pk.lockedTurns <= 0) continue;
-      if (Math.hypot(pk.x - pt[0], pk.y - pt[1]) <= pk.radius * 1.45) {
+      if (Math.hypot(pk.x - pt[0], pk.y - pt[1]) <= pk.radius * 1.55) {
         return { kind: "pocket", pocket: pk };
       }
     }
     for (const sz of state.surfaces) {
-      const nx = (pt[0] - sz.x) / sz.rx;
-      const ny = (pt[1] - sz.y) / sz.ry;
+      const nx = (pt[0] - sz.x) / (sz.rx + 10);
+      const ny = (pt[1] - sz.y) / (sz.ry + 10);
       if (nx * nx + ny * ny <= 1) {
         return { kind: "surface", surface: sz };
+      }
+    }
+    return null;
+  }
+  projectWorldPoint(wx, wy, wz) {
+    this.projVec.set(wx, wy, wz);
+    this.projVec.project(this.camera);
+    return {
+      x: (this.projVec.x * 0.5 + 0.5) * this.cachedW,
+      y: (-this.projVec.y * 0.5 + 0.5) * this.cachedH,
+      visible: this.projVec.z >= -1 && this.projVec.z <= 1
+    };
+  }
+  findInspectableAtScreen(clientX, clientY, state) {
+    if (this.isInteractiveChalkAtScreen(clientX, clientY)) {
+      return { kind: "chalk" };
+    }
+    const trick = this.findTrickPropAtScreen(clientX, clientY);
+    if (trick) {
+      return { kind: "trick", actor: trick.actor, index: trick.index, id: trick.id };
+    }
+    const loc = this.clientToLocal(clientX, clientY);
+    const pt = this.screenToTable(clientX, clientY);
+    let bestBall = null;
+    let bestBallScore = 26;
+    for (const b of state.balls) {
+      if (b.pocketed) continue;
+      const bp = this.projectTableToScreen(b.x, b.y, b.radius);
+      const screenD = bp.visible ? Math.hypot(loc.x - bp.x, loc.y - bp.y) : 999;
+      const planeD = pt ? Math.hypot(b.x - pt[0], b.y - pt[1]) : 999;
+      const effD = Math.min(screenD, planeD <= b.radius * 2.25 ? planeD / (b.radius * 2.25) * 22 : 999);
+      if (effD < bestBallScore) {
+        bestBallScore = effD;
+        bestBall = b;
+      }
+    }
+    if (bestBall) {
+      return { kind: "ball", ball: bestBall };
+    }
+    if (pt) {
+      for (const pin of state.tableDef.pins) {
+        if (Math.hypot(pin.x - pt[0], pin.y - pt[1]) <= pin.radius + 16) {
+          return { kind: "pin", pin };
+        }
+      }
+      let bestPk = null;
+      let bestPkD = 999;
+      for (const pk of state.pockets) {
+        const d = Math.hypot(pk.x - pt[0], pk.y - pt[1]);
+        if (d <= pk.radius * 1.65 && d < bestPkD) {
+          bestPkD = d;
+          bestPk = pk;
+        }
+      }
+      if (bestPk) {
+        return { kind: "pocket", pocket: bestPk };
+      }
+      for (const sz of state.surfaces) {
+        const nx = (pt[0] - sz.x) / (sz.rx + 10);
+        const ny = (pt[1] - sz.y) / (sz.ry + 10);
+        if (nx * nx + ny * ny <= 1) {
+          return { kind: "surface", surface: sz };
+        }
+      }
+      if (state.tableDef.railKinds) {
+        const poly = state.tableDef.polygon;
+        for (let i = 0; i < poly.length; i++) {
+          const rk = state.tableDef.railKinds[i];
+          if (!rk || rk === "normal") continue;
+          const a = poly[i];
+          const b = poly[(i + 1) % poly.length];
+          const abx = b[0] - a[0];
+          const aby = b[1] - a[1];
+          const lenSq = abx * abx + aby * aby;
+          if (lenSq < 1) continue;
+          const t = MathUtils.clamp(
+            ((pt[0] - a[0]) * abx + (pt[1] - a[1]) * aby) / lenSq,
+            0,
+            1
+          );
+          const d = Math.hypot(pt[0] - (a[0] + abx * t), pt[1] - (a[1] + aby * t));
+          if (d <= 20) {
+            return { kind: "rail", railKind: rk };
+          }
+        }
+      }
+    }
+    const pLifeProj = this.projectWorldPoint(-195, 19, 178);
+    if (pLifeProj.visible && Math.hypot(loc.x - pLifeProj.x, loc.y - pLifeProj.y) <= 32) {
+      return { kind: "lives", actor: "player" };
+    }
+    const eLifeProj = this.projectWorldPoint(195, 19, -178);
+    if (eLifeProj.visible && Math.hypot(loc.x - eLifeProj.x, loc.y - eLifeProj.y) <= 32) {
+      return { kind: "lives", actor: "enemy" };
+    }
+    if (state.cash > 0) {
+      const coinProj = this.projectWorldPoint(266, 16, 171);
+      if (coinProj.visible && Math.hypot(loc.x - coinProj.x, loc.y - coinProj.y) <= 30) {
+        return { kind: "coins" };
+      }
+    }
+    if (this.opponentGroup.visible) {
+      const oppProj = this.projectWorldPoint(this.oppPosX, -5, this.oppPosZ);
+      if (oppProj.visible && Math.abs(loc.x - oppProj.x) <= 44 && Math.abs(loc.y - oppProj.y) <= 74) {
+        return { kind: "opponent" };
+      }
+    }
+    const props = [
+      { id: "caramelo", pos: [-205, -65, -326], r: 42 },
+      { id: "cat", pos: [295, 2, -246], r: 36 },
+      { id: "slot_machine", pos: [405, -34, -332], r: 46 },
+      { id: "bar_table", pos: [-372, -32, -268], r: 44 }
+    ];
+    for (const pr of props) {
+      const pp = this.projectWorldPoint(pr.pos[0], pr.pos[1], pr.pos[2]);
+      if (pp.visible && Math.hypot(loc.x - pp.x, loc.y - pp.y) <= pr.r) {
+        return { kind: "prop", propId: pr.id };
       }
     }
     return null;
@@ -33138,6 +33767,63 @@ var Scene3DRenderer = class {
     }
     if (this.ceilingFanProp) {
       this.ceilingFanProp.rotation.y += dt * 1.85;
+      const fanDist = Math.hypot(
+        this.camera.position.x + 165,
+        this.camera.position.z + 140
+      );
+      const fanGoalY = this.camera.position.y > 235 || fanDist < 220 ? 520 : 245;
+      this.ceilingFanCurY = MathUtils.lerp(
+        this.ceilingFanCurY,
+        fanGoalY,
+        Math.min(1, dt * 8)
+      );
+      this.ceilingFanProp.position.y = this.ceilingFanCurY;
+    }
+    {
+      const camPos = this.camera.position;
+      const rayDir = new Vector3().subVectors(this.controls.target, camPos);
+      const rayLen = Math.max(1, rayDir.length());
+      rayDir.divideScalar(rayLen);
+      let minRayDist = 9999;
+      let minCamDist = 9999;
+      for (const lx of [-145, 0, 145]) {
+        const lampPt = new Vector3(lx, 376, 0);
+        const toLamp = lampPt.clone().sub(camPos);
+        const dCam = toLamp.length();
+        if (dCam < minCamDist) minCamDist = dCam;
+        const projT = toLamp.dot(rayDir);
+        if (projT > -40 && projT < rayLen + 40) {
+          const perp = toLamp.sub(rayDir.clone().multiplyScalar(projT)).length();
+          if (perp < minRayDist) minRayDist = perp;
+        }
+      }
+      const highAngleFactor = MathUtils.clamp((camPos.y - 230) / 180, 0, 1);
+      const rayBlockFactor = MathUtils.clamp((195 - minRayDist) / 130, 0, 1);
+      const proxFactor = MathUtils.clamp((330 - minCamDist) / 210, 0, 1);
+      const avoid = Math.max(highAngleFactor * 0.85, rayBlockFactor, proxFactor);
+      const awayX = Math.abs(camPos.x) > 10 ? -Math.sign(camPos.x) * 95 * avoid : 0;
+      const awayZ = Math.abs(camPos.z) > 10 ? -Math.sign(camPos.z) * 115 * avoid : -95 * avoid;
+      const liftY = avoid * 235;
+      this.luminaireCurOffset.lerp(
+        new Vector3(awayX, liftY, awayZ),
+        Math.min(1, dt * 8.5)
+      );
+      this.luminaireGroup.position.copy(this.luminaireCurOffset);
+      const steepTopFade = MathUtils.clamp((camPos.y - 460) / 120, 0, 1);
+      const goalOpacity = MathUtils.clamp(
+        1 - Math.max(rayBlockFactor * 0.88, proxFactor * 0.85, steepTopFade * 0.92),
+        0.08,
+        1
+      );
+      this.luminaireCurOpacity = MathUtils.lerp(
+        this.luminaireCurOpacity,
+        goalOpacity,
+        Math.min(1, dt * 9)
+      );
+      this.luminaireGroup.visible = this.luminaireCurOpacity > 0.09;
+      for (const m of this.luminaireMats) {
+        m.opacity = this.luminaireCurOpacity;
+      }
     }
     if (this.railCoinsProp) {
       const coinScale = MathUtils.clamp(0.45 + state.cash * 0.08, 0.4, 2.2);
@@ -33254,20 +33940,103 @@ var Scene3DRenderer = class {
     if (this.currentOppId !== state.opponent.id) {
       this.rebuildOpponent(state.opponent);
     }
-    const showEnemyNow = state.turn === "enemy";
-    const targetPresence = showEnemyNow ? 1 : 0;
-    this.oppPresence += (targetPresence - this.oppPresence) * Math.min(1, dt * 7.5);
-    if (this.oppPresence < 0.03 && !showEnemyNow) {
-      this.opponentGroup.visible = false;
-    } else {
+    if (this.opponentGroup.children.length > 0) {
       this.opponentGroup.visible = true;
-      this.opponentGroup.position.set(
-        0,
-        Math.sin(this.elapsed * 2.2) * 1.8,
-        MathUtils.lerp(-350, -218, this.oppPresence)
-      );
-      if (this.oppHeadNode && cueBall) {
-        this.oppHeadNode.rotation.y = MathUtils.clamp(cueBall.x / 260 * 0.35, -0.4, 0.4);
+      const isEnemyTurn = state.turn === "enemy";
+      if (this.oppStandbyCue) {
+        this.oppStandbyCue.visible = !isEnemyTurn;
+      }
+      let goalX = isEnemyTurn ? cueBall ? MathUtils.clamp(cueBall.x * 0.62, -200, 200) : 0 : 96 + Math.sin(this.elapsed * 0.42) * 14;
+      let goalZ = isEnemyTurn ? -220 : -318;
+      const camX = this.camera.position.x;
+      const camZ = this.camera.position.z;
+      const dxCam = goalX - camX;
+      const dzCam = goalZ - camZ;
+      const distCam = Math.hypot(dxCam, dzCam);
+      const safeRadius = 235;
+      if (distCam < safeRadius) {
+        const inv = distCam > 1 ? 1 / distCam : 1;
+        const ux = distCam > 1 ? dxCam * inv : 1;
+        const uz = distCam > 1 ? dzCam * inv : 0;
+        const push = (safeRadius - distCam) * 1.18;
+        const latSign = goalX > 40 ? -1 : 1;
+        const perpX = -uz * latSign;
+        const perpZ = ux * latSign;
+        goalX += ux * push + perpX * push * 0.82;
+        goalZ += uz * push + perpZ * push * 0.55;
+      }
+      const ray2X = this.controls.target.x - camX;
+      const ray2Z = this.controls.target.z - camZ;
+      const ray2LenSq = ray2X * ray2X + ray2Z * ray2Z;
+      if (ray2LenSq > 100) {
+        const t = ((goalX - camX) * ray2X + (goalZ - camZ) * ray2Z) / ray2LenSq;
+        if (t > 0.04 && t < 0.96) {
+          const closeX = camX + ray2X * t;
+          const closeZ = camZ + ray2Z * t;
+          const perpDist = Math.hypot(goalX - closeX, goalZ - closeZ);
+          if (perpDist < 140) {
+            const sideDir = goalX >= closeX ? 1 : -1;
+            goalX = closeX + sideDir * 150;
+          }
+        }
+      }
+      goalX = MathUtils.clamp(goalX, -395, 345);
+      goalZ = MathUtils.clamp(goalZ, -352, 285);
+      if (Math.abs(goalX) < 366 && Math.abs(goalZ) < 216) {
+        const penX = 366 - Math.abs(goalX);
+        const penZ = 216 - Math.abs(goalZ);
+        if (penZ <= penX) {
+          goalZ = goalZ <= 0 ? -216 : 216;
+        } else {
+          goalX = goalX >= 0 ? 366 : -366;
+        }
+      }
+      const stepDx = goalX - this.oppPosX;
+      const stepDz = goalZ - this.oppPosZ;
+      const rem = Math.hypot(stepDx, stepDz);
+      const maxWalk = 190 * dt;
+      const isWalking = rem > 3.5;
+      if (rem > 0.5) {
+        const ratio = Math.min(1, maxWalk / rem);
+        this.oppPosX += stepDx * ratio;
+        this.oppPosZ += stepDz * ratio;
+      }
+      if (isWalking) {
+        this.oppWalkPhase += Math.min(rem, maxWalk) * 0.085;
+      }
+      const playerVeryClose = Math.hypot(camX - this.oppPosX, camZ - this.oppPosZ) < 260 && this.camera.position.y < 140;
+      const lookTx = playerVeryClose ? camX : cueBall ? cueBall.x * 0.5 : 0;
+      const lookTz = playerVeryClose ? camZ : cueBall ? cueBall.y * 0.35 : 0;
+      const faceTableYaw = Math.atan2(lookTx - this.oppPosX, lookTz - this.oppPosZ);
+      const walkYaw = isWalking ? Math.atan2(stepDx, stepDz) : faceTableYaw;
+      let targetYaw = faceTableYaw;
+      if (isWalking && rem > 18) {
+        let diff = walkYaw - faceTableYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        targetYaw = faceTableYaw + diff * 0.55;
+      }
+      let yawDelta = targetYaw - this.oppYaw;
+      while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+      while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+      this.oppYaw += yawDelta * Math.min(1, dt * 8.5);
+      const walkBob = isWalking ? Math.abs(Math.sin(this.oppWalkPhase)) * 2.6 : Math.sin(this.elapsed * 2.2) * 1.4;
+      this.opponentGroup.position.set(this.oppPosX, walkBob, this.oppPosZ);
+      this.opponentGroup.rotation.y = this.oppYaw;
+      const legSwing = isWalking ? Math.sin(this.oppWalkPhase) * 0.46 : 0;
+      if (this.oppLegLNode) {
+        const qL = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), legSwing);
+        this.oppLegLNode.quaternion.copy(this.oppLegLRestQuat).multiply(qL);
+      }
+      if (this.oppLegRNode) {
+        const qR = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -legSwing);
+        this.oppLegRNode.quaternion.copy(this.oppLegRRestQuat).multiply(qR);
+      }
+      if (this.oppHeadNode) {
+        let headDiff = faceTableYaw - this.oppYaw;
+        while (headDiff > Math.PI) headDiff -= Math.PI * 2;
+        while (headDiff < -Math.PI) headDiff += Math.PI * 2;
+        this.oppHeadNode.rotation.y = MathUtils.clamp(headDiff * 0.65, -0.52, 0.52);
       }
       if (this.oppActionTimer > 0) {
         this.oppActionTimer = Math.max(0, this.oppActionTimer - dt);
@@ -33280,7 +34049,12 @@ var Scene3DRenderer = class {
           this.oppArmRNode.quaternion.copy(this.oppArmRRestQuat).multiply(qLift);
         }
       } else if (this.oppArmRNode) {
-        this.oppArmRNode.quaternion.copy(this.oppArmRRestQuat);
+        const armSwing = isWalking ? -legSwing * 0.55 : 0;
+        const qArm = new Quaternion().setFromAxisAngle(
+          new Vector3(1, 0, 0),
+          armSwing
+        );
+        this.oppArmRNode.quaternion.copy(this.oppArmRRestQuat).multiply(qArm);
       }
     }
     const showCue = cueBall !== void 0 && (state.phase === "player_aim" || state.phase === "enemy_thinking" || state.phase === "title");
@@ -33345,7 +34119,8 @@ var Scene3DRenderer = class {
           state.pockets,
           state.surfaces,
           cueDef.cueMassMult,
-          state.pullPower
+          state.pullPower,
+          state.playerMods.ghostCuePass
         );
         const playerBallsLeft = state.balls.some((b) => b.owner === "player" && !b.pocketed);
         const legalTargetOwner = playerBallsLeft ? "player" : "eight";
@@ -33451,8 +34226,10 @@ var Scene3DRenderer = class {
         Math.min(1, dt * 10)
       );
     }
-    this.controls.update();
-    this.backWallGroup.visible = this.camera.position.z > -125;
+    if (!this.walkFirstPerson) {
+      this.controls.update();
+    }
+    this.backWallGroup.visible = this.camera.position.z > -365;
     const savedX = this.camera.position.x;
     const savedY = this.camera.position.y;
     if (this.shakeIntensity > 0.05) {
@@ -33555,6 +34332,20 @@ function uiIcon(name, size = 16) {
       return `<svg ${s}><circle cx="15" cy="9" r="4.5" stroke="currentColor" stroke-width="2"/><path d="M3 21L12 12" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>`;
     case "cam_top":
       return `<svg ${s}><rect x="3" y="5" width="18" height="14" rx="1.5" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="12" r="1.8" fill="currentColor"/><circle cx="15" cy="10" r="1.5" fill="currentColor"/><circle cx="15" cy="14" r="1.5" fill="currentColor"/></svg>`;
+    case "walk":
+      return `<svg ${s}><circle cx="12.5" cy="4.5" r="2.2" fill="currentColor"/><path d="M9.5 9.5L12.5 8L15.5 10.5L17.5 13M12.2 8.5L10.8 14L7.5 20M11.8 14L15 16.5L16.2 20.5M9.5 9.5L7 12.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    case "orbit_l":
+      return `<svg ${s}><path d="M8 7L4 11L8 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 11H14.5C17.8 11 20 12.8 20 15.2C20 17.5 17.8 19 14.5 19H11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    case "orbit_r":
+      return `<svg ${s}><path d="M16 7L20 11L16 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 11H9.5C6.2 11 4 12.8 4 15.2C4 17.5 6.2 19 9.5 19H13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    case "zoom_in":
+      return `<svg ${s}><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2.1"/><path d="M15.5 15.5L20.5 20.5M10.5 7.5V13.5M7.5 10.5H13.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    case "zoom_out":
+      return `<svg ${s}><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2.1"/><path d="M15.5 15.5L20.5 20.5M7.5 10.5H13.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    case "eye":
+      return `<svg ${s}><path d="M2.5 12C4.5 7.5 8 5.2 12 5.2C16 5.2 19.5 7.5 21.5 12C19.5 16.5 16 18.8 12 18.8C8 18.8 4.5 16.5 2.5 12Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>`;
+    case "fullscreen":
+      return `<svg ${s}><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     case "bag_balls":
       return `<svg ${s}><circle cx="12" cy="7.5" r="4" fill="#22c55e" stroke="#052e16" stroke-width="1.4"/><circle cx="7.8" cy="15.2" r="4" fill="#eab308" stroke="#422006" stroke-width="1.4"/><circle cx="16.2" cy="15.2" r="4" fill="#f8fafc" stroke="#1e293b" stroke-width="1.4"/></svg>`;
     case "arrow_right":
@@ -33701,6 +34492,49 @@ function trickSvg(id, size = 34) {
       <circle cx="19" cy="19" r="5" fill="#dc2626"/>
     </svg>`;
   }
+  if (id === "super_potencia") {
+    return `<svg ${s}>
+      <polygon points="21,3 9,20 18,20 15,35 29,16 20,16" fill="#ff4500" stroke="#fde047" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="19" cy="19" r="14" stroke="rgba(253,224,71,0.45)" stroke-width="1.3" stroke-dasharray="3 2"/>
+    </svg>`;
+  }
+  if (id === "clone_branca") {
+    return `<svg ${s}>
+      <circle cx="11" cy="23" r="6.5" fill="#e0f2fe" stroke="#22d3ee" stroke-width="1.8"/>
+      <circle cx="27" cy="23" r="6.5" fill="#e0f2fe" stroke="#22d3ee" stroke-width="1.8"/>
+      <circle cx="19" cy="13" r="7.5" fill="#ffffff" stroke="#0284c7" stroke-width="2"/>
+      <circle cx="17" cy="11" r="2" fill="#38bdf8"/>
+    </svg>`;
+  }
+  if (id === "mao_boba") {
+    return `<svg ${s}>
+      <circle cx="19" cy="24" r="7.5" fill="#ffffff" stroke="#22d3ee" stroke-width="2"/>
+      <path d="M19 4L15.5 8.5H22.5L19 4ZM6 24L10.5 20.5V27.5L6 24ZM32 24L27.5 20.5V27.5L32 24Z" fill="#22d3ee"/>
+      <path d="M19 8V15" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (id === "passe_fantasma") {
+    return `<svg ${s}>
+      <circle cx="19" cy="19" r="8" stroke="#ef4444" stroke-width="1.8" stroke-dasharray="3 2" fill="rgba(239,68,68,0.18)"/>
+      <path d="M4 27L33 11" stroke="#6ee7b7" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="29" cy="13" r="5" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/>
+    </svg>`;
+  }
+  if (id === "bola_extra_rival") {
+    return `<svg ${s}>
+      <circle cx="18" cy="20" r="10.5" fill="#dc2626" stroke="#fecaca" stroke-width="1.8"/>
+      <circle cx="15" cy="16.5" r="3" fill="rgba(255,255,255,0.45)"/>
+      <circle cx="28" cy="10" r="6.5" fill="#111" stroke="#fde047" stroke-width="1.6"/>
+      <path d="M28 7V13M25 10H31" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (id === "pano_mancha") {
+    return `<svg ${s}>
+      <ellipse cx="20" cy="26" rx="12" ry="6.5" fill="#d97706" stroke="#fde047" stroke-width="1.5"/>
+      <path d="M8 14L19 7L28 13L17 20Z" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
+      <circle cx="28" cy="22" r="2.5" fill="#f59e0b"/>
+    </svg>`;
+  }
   return `<svg ${s}>
     <path d="M11 10V21C11 25.5 14.5 29 19 29C23.5 29 27 25.5 27 21V10" stroke="#dc2626" stroke-width="5.2" stroke-linecap="square"/>
     <rect x="8.4" y="7" width="5.2" height="5" fill="#38bdf8"/>
@@ -33774,7 +34608,10 @@ var freshMods = () => ({
   extraJitter: 0,
   blindSmoke: false,
   magnetPull: 0,
-  drankThisTurn: false
+  drankThisTurn: false,
+  superPower: false,
+  multiCue: false,
+  ghostCuePass: false
 });
 var SinucationGame = class {
   state;
@@ -33798,6 +34635,12 @@ var SinucationGame = class {
   spaceCharging = false;
   spaceChargeDir = 1;
   touchCamMode = false;
+  spinPopoverOpen = false;
+  walkStickX = 0;
+  walkStickY = 0;
+  pendingStainKind = "beer";
+  pendingStainSlotIdx = -1;
+  pendingStainConsumed = false;
   chalkJokeIdx = 0;
   // UI elements
   elWorldOverlay = document.getElementById("world-overlay");
@@ -33823,13 +34666,34 @@ var SinucationGame = class {
   elBtnSnap45 = document.getElementById("btn-snap-45");
   elBtnSnapCue = document.getElementById("btn-snap-cue");
   elBtnSnapTop = document.getElementById("btn-snap-top");
+  elBtnSnapWest = document.getElementById("btn-snap-west");
+  elBtnSnapNorth = document.getElementById("btn-snap-north");
+  elBtnSnapEast = document.getElementById("btn-snap-east");
+  elBtnOrbitLeft = document.getElementById("btn-orbit-left");
+  elBtnSnapBar = document.getElementById("btn-snap-bar");
+  elBtnOrbitRight = document.getElementById("btn-orbit-right");
   elBtnCue = document.getElementById("btn-cue");
+  elBtnFullscreen = document.getElementById("btn-fullscreen");
   elBtnSound = document.getElementById("btn-sound");
   elBtnHelp = document.getElementById("btn-help");
   elBtnPause = document.getElementById("btn-pause");
+  elBtnSpinToggle = document.getElementById("btn-spin-toggle");
+  elSpinMiniDot = document.getElementById("spin-mini-dot");
+  elSpinToggleLabel = document.getElementById("spin-toggle-label");
+  elSpinPopover = document.getElementById("spin-popover");
+  elSpinReadout = document.getElementById("spin-readout");
+  elBtnSpinClose = document.getElementById("btn-spin-close");
+  elBtnSpinOk = document.getElementById("btn-spin-ok");
   elBtnSpinReset = document.getElementById("btn-spin-reset");
   elSpinPad = document.getElementById("spin-pad");
   elSpinDot = document.getElementById("spin-dot");
+  elWalkHud = document.getElementById("walk-hud");
+  elWalkPad = document.getElementById("walk-pad");
+  elWalkKnob = document.getElementById("walk-knob");
+  elBtnWalk1P = document.getElementById("btn-walk-1p");
+  elBtnZoomIn = document.getElementById("btn-zoom-in");
+  elBtnZoomOut = document.getElementById("btn-zoom-out");
+  elBtnWalkExit = document.getElementById("btn-walk-exit");
   elBtnFineLeft = document.getElementById("btn-fine-left");
   elBtnFineRight = document.getElementById("btn-fine-right");
   elFineWheel = document.getElementById("fine-wheel");
@@ -33858,14 +34722,28 @@ var SinucationGame = class {
   initStaticControlIcons() {
     this.elPlayerAvatar.innerHTML = avatarSvg("player", 34);
     this.syncSoundButtonIcon();
+    this.elBtnFullscreen.innerHTML = uiIcon("fullscreen", 16);
     this.elBtnHelp.innerHTML = uiIcon("book", 17);
     this.elBtnPause.innerHTML = uiIcon("pause", 17);
-    this.elBtnTouchMode.innerHTML = `${uiIcon("aim_mode", 14)}<span>MIRA</span>`;
-    this.elBtnSnap45.innerHTML = `${uiIcon("cam_45", 13)}<span>45\xB0</span>`;
-    this.elBtnSnapCue.innerHTML = `${uiIcon("cam_cue", 13)}<span>TACO</span>`;
-    this.elBtnSnapTop.innerHTML = `${uiIcon("cam_top", 13)}<span>80\xB0</span>`;
-    this.elBtnSpinReset.innerHTML = uiIcon("reset", 13);
+    this.elBtnTouchMode.innerHTML = `${uiIcon("walk", 14)}<span>ANDAR/CAM</span>`;
+    this.elBtnSnap45.innerHTML = `${uiIcon("cam_45", 12)}<span>SUL</span>`;
+    this.elBtnSnapCue.innerHTML = `${uiIcon("cam_cue", 12)}<span>TACO</span>`;
+    this.elBtnSnapTop.innerHTML = `${uiIcon("cam_top", 12)}<span>TOPO</span>`;
+    this.elBtnSpinReset.innerHTML = `${uiIcon("reset", 12)}<span>ZERAR</span>`;
+    this.elBtnWalk1P.innerHTML = `${uiIcon("walk", 13)}<span>1\xAA PESSOA</span>`;
+    this.elBtnZoomIn.innerHTML = uiIcon("zoom_in", 14);
+    this.elBtnZoomOut.innerHTML = uiIcon("zoom_out", 14);
     this.elBihGizmo.innerHTML = `${uiIcon("move4", 13)}<span>ARRASTE</span>`;
+  }
+  setSpinPopoverOpen(open) {
+    this.spinPopoverOpen = open;
+    this.elSpinPopover.classList.toggle("visible", open);
+    this.elBtnSpinToggle.classList.toggle("open", open);
+  }
+  syncWalk1PButton() {
+    const is1P = this.scene3d.walkFirstPerson;
+    this.elBtnWalk1P.classList.toggle("active-mode", is1P);
+    this.elBtnWalk1P.innerHTML = is1P ? `${uiIcon("cam_mode", 13)}<span>MODO ORBITAL</span>` : `${uiIcon("walk", 13)}<span>1\xAA PESSOA</span>`;
   }
   syncSoundButtonIcon() {
     this.elBtnSound.innerHTML = uiIcon(this.profile.muted ? "sound_off" : "sound_on", 17);
@@ -33883,7 +34761,8 @@ var SinucationGame = class {
     this.hitstopTimer = 0;
     this.simElapsed = 0;
     this.spaceCharging = false;
-    this.scene3d.controls.enabled = true;
+    this.setSpinPopoverOpen(false);
+    this.scene3d.controls.enabled = !this.scene3d.walkFirstPerson;
     this.trickQueue = [];
     this.activeTrickTimer = 0;
     this.elTrickShowcase.innerHTML = "";
@@ -33892,17 +34771,233 @@ var SinucationGame = class {
     const duration = fastBatch ? 1.45 : action === "use" ? 2.1 : 1.85;
     this.trickQueue.push({ actor, action, itemId, duration });
   }
-  inspectEnemyTrickOnRail(itemId) {
-    const def = SABOTAGES[itemId];
+  openInspectorCard(opts) {
     this.elInspector.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <strong style="color:var(--danger)">TRUQUE DO RIVAL: ${def.name.toUpperCase()}</strong>
-        <button class="btn-mini" id="insp-close">X</button>
+      <div class="insp-header">
+        <div class="insp-title-wrap">
+          <div class="insp-medallion">${opts.iconHtml}</div>
+          <div style="min-width:0">
+            <span class="insp-kicker" style="color:${opts.kickerColor}">${opts.kicker}</span>
+            <div class="insp-title">${opts.title}</div>
+          </div>
+        </div>
+        <button class="icon-btn" id="insp-close" style="width:32px;height:32px;flex-shrink:0" title="Fechar detalhes">${uiIcon("close", 16)}</button>
       </div>
-      <div style="font-size:11px;color:var(--muted);line-height:1.35">Aura vermelha na moldura \xB7 ${def.desc}</div>
+      <div class="insp-desc">${opts.desc}</div>
+      <div class="insp-effect-box"><strong>O QUE AFETA NO JOGO:</strong> ${opts.effectText}</div>
+      ${opts.actionLabel ? `<button class="btn-primary" id="insp-action" style="width:100%;min-height:36px;justify-content:center">${opts.actionLabel}</button>` : ""}
     `;
     this.elInspector.classList.add("visible");
-    document.getElementById("insp-close")?.addEventListener("click", () => this.hideInspector());
+    document.getElementById("insp-close")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.hideInspector();
+    });
+    if (opts.actionLabel && opts.onAction) {
+      document.getElementById("insp-action")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        opts.onAction();
+      });
+    }
+  }
+  inspectEnemyTrickOnRail(itemId) {
+    const def = SABOTAGES[itemId];
+    this.openInspectorCard({
+      kicker: "TRUQUE DO OPONENTE (AURA VERMELHA)",
+      kickerColor: "var(--danger)",
+      title: def.name.toUpperCase(),
+      iconHtml: trickSvg(itemId, 28),
+      desc: "Item clandestino preparado pelo seu rival na moldura traseira da mesa.",
+      effectText: `${def.desc} Fique atento: ${this.state.opponent.name} pode ativar esse truque no turno dele!`
+    });
+  }
+  inspectPlayerStatusHud() {
+    const pLeft = this.state.balls.filter((b) => b.owner === "player" && !b.pocketed).length;
+    const mods = [];
+    if (this.state.playerMods.superPower) mods.push("Coice do Capeta (2.35x potencia sobrenatural)");
+    if (this.state.playerMods.multiCue) mods.push("Branca Tripla (3 bolas brancas em leque)");
+    if (this.state.playerMods.ghostCuePass) mods.push("Passe Fantasma (atravessa 1a bola)");
+    if (this.state.playerMods.drankThisTurn) mods.push("Cachaca (+38% forca e vista mareada)");
+    if (this.state.playerMods.extraJitter > 0.01) mods.push("Giz sabotado (tremor na mira)");
+    if (this.state.playerMods.blindSmoke) mods.push("Fumaca ativa (linha de guia oculta)");
+    if (this.state.playerMods.magnetPull > 0.1) mods.push("Ima de cacapa ativo nas suas bolas");
+    if (this.state.rabbitFootReady) mods.push("Pe de Coelho pronto (bloqueia 1 falta)");
+    const modText = mods.length > 0 ? mods.join(" \xB7 ") : "Nenhum modificador temporario ativo neste turno.";
+    this.openInspectorCard({
+      kicker: "SEU STATUS NA PARTIDA",
+      kickerColor: "var(--ok-bright)",
+      title: `VOCE \xB7 ${this.state.playerLives}/${this.state.playerMaxLives} VIDAS \xB7 $${this.state.cash}`,
+      iconHtml: avatarSvg("player", 30),
+      desc: pLeft > 0 ? `Faltam ${pLeft} bolas verdes do seu grupo antes de liberar a Bola 8 final.` : "Suas bolas verdes ja cairam! Agora acerte e encacape a Bola 8 branca para vencer!",
+      effectText: `Cometer falta tira ${this.state.sawActiveTurns > 0 ? "2 Vidas (Serra ativa!)" : "1 Vida"} e entrega Bola na Mao ao rival. Efeitos atuais: ${modText}`,
+      actionLabel: `${uiIcon("bag_balls", 14)} VER TODAS AS MINHAS BOLAS E TACOS`,
+      onAction: () => {
+        this.hideInspector();
+        this.showDeckPeekModal();
+      }
+    });
+  }
+  inspectOpponentDossier() {
+    const opp = this.state.opponent;
+    const eLeft = this.state.balls.filter((b) => b.owner === "enemy" && !b.pocketed).length;
+    const precPct = Math.round(Math.max(40, 100 - opp.aimErrorRad * 620));
+    const tricksTxt = this.state.enemyItems.length > 0 ? this.state.enemyItems.map((id) => SABOTAGES[id].name).join(", ") : "Nenhum truque restante na moldura";
+    this.openInspectorCard({
+      kicker: opp.isBoss ? "CHEFE DO PORAO" : "OPONENTE ATUAL",
+      kickerColor: "var(--danger)",
+      title: `${opp.name.toUpperCase()} (${this.state.enemyLives}/${this.state.enemyMaxLives} VIDAS)`,
+      iconHtml: avatarSvg(opp.id, 30),
+      desc: `${opp.title}. Bolas vermelhas restantes na mesa: ${eLeft}. Truques dele: ${tricksTxt}.`,
+      effectText: `Precisao de mira ${precPct}%, tabela ${Math.round(opp.bankSkill * 100)}% e chance de sabotagem ${Math.round(opp.sabotageChance * 100)}%. ${opp.isBoss ? "Passiva de Chefe: ao cair para 2 vidas ou menos, muta a mesa no meio do duelo!" : `Recompensa ao derrota-lo: +$${opp.rewardCash}.`}`
+    });
+  }
+  inspectCurrentTableHud() {
+    const tb = this.state.tableDef;
+    const sawTxt = this.state.sawActiveTurns > 0 ? ` ALERTA DE SERRA: faltas causam 2 Vidas de dano por mais ${this.state.sawActiveTurns} turno(s)!` : "";
+    this.openInspectorCard({
+      kicker: `MESA ${this.state.stage} DE ${this.state.maxStages}`,
+      kickerColor: "var(--amber-bright)",
+      title: tb.name.toUpperCase(),
+      iconHtml: uiIcon("cam_top", 24),
+      desc: tb.subtitle,
+      effectText: `Atrito do pano ${(tb.baseFriction * 100).toFixed(0)}%, elasticidade das tabelas ${(tb.baseRestitution * 100).toFixed(0)}%, ${this.state.pockets.length} cacapas e ${this.state.surfaces.length} zonas de superficie.${sawTxt}`
+    });
+  }
+  inspectActiveCueCard() {
+    const curId = this.state.cues[this.state.activeCueIdx] ?? "bar";
+    const c = CUES[curId];
+    const hasMultiple = this.state.cues.length > 1 && this.state.phase === "player_aim";
+    const nextId = this.state.cues[(this.state.activeCueIdx + 1) % this.state.cues.length] ?? curId;
+    const nextCue = CUES[nextId];
+    this.openInspectorCard({
+      kicker: `TACO EQUIPADO (${this.state.activeCueIdx + 1}/${this.state.cues.length})`,
+      kickerColor: "var(--amber-bright)",
+      title: c.name.toUpperCase(),
+      iconHtml: cueSvg(curId, 28),
+      desc: c.desc,
+      effectText: `Forca ${(c.powerMult * 100).toFixed(0)}% \xB7 Massa da branca ${c.cueMassMult.toFixed(2)}x \xB7 Multiplicador de efeito ${(c.spinMult * 100).toFixed(0)}% \xB7 Alcance da linha guia ${c.guideLength}u${c.shotgunPulse ? " \xB7 Dispara onda de choque ao redor da branca!" : ""}.`,
+      actionLabel: hasMultiple ? `${cueSvg(nextId, 16)} TROCAR PARA: ${nextCue.shortName.toUpperCase()}` : void 0,
+      onAction: hasMultiple ? () => {
+        this.cycleCue();
+        this.inspectActiveCueCard();
+      } : void 0
+    });
+  }
+  inspectSceneHit(hit) {
+    if (hit.kind === "chalk") {
+      this.applyCosmeticChalkJoke();
+      this.openInspectorCard({
+        kicker: "ITEM DE QUINA INTERATIVO",
+        kickerColor: "#60a5fa",
+        title: "GIZ AZUL DE BOTECO",
+        iconHtml: trickSvg("bad_chalk", 26),
+        desc: "Cubo classico de giz apoiado na quina da moldura para dar moral antes da tacada.",
+        effectText: "Deixa a ponteira do seu taco brilhando de giz novo e aumenta a pose de profissional em 1000%, mas altera 0% da fisica real do jogo."
+      });
+      return;
+    }
+    if (hit.kind === "trick") {
+      if (hit.actor === "player") {
+        this.inspectSabotageSlot(hit.index);
+      } else {
+        this.inspectEnemyTrickOnRail(hit.id);
+      }
+      return;
+    }
+    if (hit.kind === "ball") {
+      this.inspectBallMutation(hit.ball);
+      return;
+    }
+    if (hit.kind === "pocket" || hit.kind === "surface") {
+      this.inspectTableFeature(hit);
+      return;
+    }
+    if (hit.kind === "pin") {
+      const spiky = Boolean(hit.pin.spikes);
+      this.openInspectorCard({
+        kicker: spiky ? "OBSTACULO PERIGOSO" : "OBSTACULO DE MESA",
+        kickerColor: spiky ? "var(--danger)" : "var(--cyan)",
+        title: spiky ? "PINO DE ESPINHOS" : "PINO REBATEDOR DE FERRO",
+        iconHtml: uiIcon(spiky ? "warn" : "dice", 24),
+        desc: spiky ? "Pilar cravado no meio do pano cercado de pontas metalicas." : "Pilar fixo de metal estilo fliperama de boteco no caminho das bolas.",
+        effectText: spiky ? "Se a Bola Branca bater neste pino com espinhos, conta como FALTA imediata (-1 Vida e Bola na Mao pro rival)! Outras bolas apenas ricocheteiam." : "Rebate qualquer bola com alta elasticidade, mudando rotas e permitindo tabelas criativas."
+      });
+      return;
+    }
+    if (hit.kind === "rail") {
+      const spiky = hit.railKind === "spikes";
+      this.openInspectorCard({
+        kicker: "TABELA MUTANTE",
+        kickerColor: spiky ? "var(--danger)" : "var(--cyan)",
+        title: spiky ? "TABELA DE ESPINHOS" : "TABELA DE BORRACHA ELASTICA",
+        iconHtml: uiIcon(spiky ? "warn" : "orbit_r", 24),
+        desc: spiky ? "Borda da mesa revestida com pregos enferrujados." : "Borda revestida com borracha vulcanizada de alta pressao.",
+        effectText: spiky ? "Encostar a Bola Branca nesta tabela causa FALTA (-1 Vida)! Bolas coloridas ricocheteiam normalmente." : "Multiplica o repique das bolas em 1.45x ao bater nesta tabela, acelerando tabelas longas."
+      });
+      return;
+    }
+    if (hit.kind === "lives") {
+      if (hit.actor === "player") {
+        this.inspectPlayerStatusHud();
+      } else {
+        this.inspectOpponentDossier();
+      }
+      return;
+    }
+    if (hit.kind === "coins") {
+      this.openInspectorCard({
+        kicker: "ECONOMIA DA CAMPANHA",
+        kickerColor: "var(--amber-bright)",
+        title: `SUAS FICHAS: $${this.state.cash}`,
+        iconHtml: uiIcon("coin", 24),
+        desc: "Pilha fisica de moedas na quina da mesa que cresce conforme seu saldo na partida.",
+        effectText: "Usadas no Balcao Clandestino entre as mesas para comprar bolas mutantes, tacos especiais, truques sujos, amuletos passivos e cura de vida."
+      });
+      return;
+    }
+    if (hit.kind === "opponent") {
+      this.inspectOpponentDossier();
+      return;
+    }
+    if (hit.kind === "prop") {
+      if (hit.propId === "caramelo") {
+        const hasCollar = this.state.relics.includes("caramelo_collar");
+        this.openInspectorCard({
+          kicker: "MASCOTE DO BOTECO",
+          kickerColor: "var(--amber-bright)",
+          title: "CAO CARAMELO",
+          iconHtml: relicSvg("caramelo_collar", 28),
+          desc: "Vira-lata sagrado vigiando a porta meia-aberta do porao.",
+          effectText: hasCollar ? "Voce possui a Coleira do Caramelo! Quando estiver com 1 Vida, ele rosna pro rival (tremendo a mira dele) e puxa suas bolas pro buraco!" : "Reage aos impactos fortes na mesa. Se voce comprar o amuleto Coleira do Caramelo na loja, ele passa a ajudar quando voce estiver com 1 Vida!"
+        });
+      } else if (hit.propId === "cat") {
+        this.openInspectorCard({
+          kicker: "AMBIENTE DO BOTECO",
+          kickerColor: "var(--ok-bright)",
+          title: "GATO DE RUA NOS ENGRADADOS",
+          iconHtml: relicSvg("rabbit_foot", 28),
+          desc: "Felino noturno empoleirado nas caixas de cerveja observando cada tacada.",
+          effectText: "Elemento cenografico do boteco. Dica tatica: o amuleto Pe de Coelho na loja garante sorte felina para anular a primeira falta de cada mesa."
+        });
+      } else if (hit.propId === "slot_machine") {
+        this.openInspectorCard({
+          kicker: "AMBIENTE DO BOTECO",
+          kickerColor: "var(--amber-bright)",
+          title: "MAQUININHA CACA-NIQUEL",
+          iconHtml: uiIcon("coin", 24),
+          desc: "Maquina clandestina piscando no fundo do salao ao estilo CloverPit.",
+          effectText: "Para multiplicar suas moedas em jogo, use Bolas Dente de Ouro, o amuleto Dente de Ouro ou mire nas Cacapas Douradas (+$2 por bola)!"
+        });
+      } else {
+        this.openInspectorCard({
+          kicker: "AMBIENTE DO BOTECO",
+          kickerColor: "var(--cyan)",
+          title: "MESA DE LITRAO E COPO AMERICANO",
+          iconHtml: trickSvg("cachaca", 28),
+          desc: "Mesa plastica amarela classica de bar brasileiro.",
+          effectText: "Elemento cenografico. No jogo, o truque Dose de Cachaca aumenta em +25% a potencia da sua tacada em troca de entortar levemente a vista no turno."
+        });
+      }
+    }
   }
   createInitialRunState(loadout) {
     const firstTable = TABLES[0];
@@ -33961,8 +35056,30 @@ var SinucationGame = class {
       }
     };
   }
+  tryLockHorizontalOrientation() {
+    try {
+      const ori = screen.orientation;
+      ori?.lock?.("landscape")?.catch(() => {
+      });
+    } catch {
+    }
+  }
+  async toggleFullscreenLandscape() {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen?.();
+        this.tryLockHorizontalOrientation();
+      } else {
+        await document.exitFullscreen?.();
+      }
+    } catch {
+      this.tryLockHorizontalOrientation();
+    }
+    this.scene3d.handleResize();
+  }
   startNewRun(loadoutId) {
     sound.unlock();
+    this.tryLockHorizontalOrientation();
     this.clearPendingTimers();
     this.profile.runsPlayed++;
     savePersistentProfile(this.profile);
@@ -34188,67 +35305,149 @@ var SinucationGame = class {
     }
   }
   inspectBallMutation(b) {
+    const cue = this.state.balls.find((x) => x.owner === "cue" && !x.pocketed);
+    const pLeft = this.state.balls.filter((x) => x.owner === "player" && !x.pocketed).length;
+    if (b.owner === "cue") {
+      const cueDef = CUES[this.state.cues[this.state.activeCueIdx] ?? "bar"];
+      this.openInspectorCard({
+        kicker: "BOLA DE TACADA",
+        kickerColor: "var(--cyan)",
+        title: "BOLA BRANCA",
+        iconHtml: uiIcon("aim_mode", 24),
+        desc: this.state.ballInHand ? "BOLA NA MAO ATIVA: arraste a Bola Branca livremente para qualquer ponto livre da mesa!" : "Bola atingida pelo seu taco para impulsionar as demais bolas da mesa.",
+        effectText: `Massa atual com ${cueDef.shortName}: ${cueDef.cueMassMult.toFixed(2)}x. Se a Bola Branca cair na cacapa ou bater em espinhos, voce sofre FALTA (-1 Vida e Bola na Mao para o rival).`
+      });
+      return;
+    }
+    if (b.owner === "eight") {
+      const unlocked = pLeft === 0;
+      const canAimNow = unlocked && this.state.phase === "player_aim" && cue !== void 0;
+      this.openInspectorCard({
+        kicker: unlocked ? "BOLA DECISIVA LIBERADA!" : "BOLA DECISIVA BLOQUEADA",
+        kickerColor: unlocked ? "#ffffff" : "var(--danger)",
+        title: "BOLA 8 (BRILHO BRANCO)",
+        iconHtml: ballMutationSvg("classic", 30, "eight"),
+        desc: unlocked ? "Todas as suas bolas verdes ja foram encacapadas! A Bola 8 esta pronta para fechar a mesa." : `Ainda restam ${pLeft} bola(s) verde(s) sua(s) na mesa antes de poder mirar ou derrubar a Bola 8.`,
+        effectText: unlocked ? "Encacapar a Bola 8 agora sem cometer falta vence a mesa imediatamente!" : "ATENCAO: bater primeiro na Bola 8 gera falta (-1 Vida), e derrubar a Bola 8 antes de limpar suas bolas verdes custa 2 Vidas!",
+        actionLabel: canAimNow ? `${uiIcon("aim_mode", 14)} MIRAR NA BOLA 8 AGORA` : void 0,
+        onAction: canAimNow ? () => {
+          if (cue) {
+            this.state.aimAngle = Math.atan2(b.y - cue.y, b.x - cue.x);
+            this.updateAimSafetyHud();
+          }
+          this.hideInspector();
+        } : void 0
+      });
+      return;
+    }
     const mDef = BALL_MUTATIONS[b.mutation];
-    const ownerTag = b.owner === "player" ? "SUA BOLA" : "BOLA DO RIVAL";
-    this.elInspector.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <strong style="color:var(--amber)">${ownerTag}: ${mDef.name.toUpperCase()}</strong>
-        <button class="btn-mini" id="insp-close">X</button>
-      </div>
-      <div style="font-size:11px;color:var(--muted);line-height:1.35">Massa: ${b.mass.toFixed(2)}x \xB7 ${mDef.desc}</div>
-    `;
-    this.elInspector.classList.add("visible");
-    document.getElementById("insp-close")?.addEventListener("click", () => this.hideInspector());
+    const isPlayer = b.owner === "player";
+    const ownerTag = isPlayer ? "SUA BOLA (BRILHO VERDE)" : "BOLA DO RIVAL (BRILHO VERMELHO)";
+    const ownerColor = isPlayer ? "var(--ok-bright)" : "var(--danger)";
+    const canAimBall = this.state.phase === "player_aim" && cue !== void 0 && (isPlayer || b.mutation === "ghost" || this.state.isBreakShot);
+    const ruleImpact = isPlayer ? "Alvo legal da sua tacada! Encacapar suas bolas verdes mantem seu turno ativo e aproxima a liberacao da Bola 8." : b.mutation === "ghost" ? "Bola do rival, mas por ser Fantasma atravessa contatos sem gerar falta de primeiro toque!" : this.state.isBreakShot ? "Bola do rival (no Estouro Inicial o primeiro contato e livre, mas fora do estouro bater nela primeiro gera FALTA e tira 1 Vida!)." : "CUIDADO: acertar uma bola vermelha do rival primeiro gera FALTA (-1 Vida e Bola na Mao pro oponente)!";
+    this.openInspectorCard({
+      kicker: ownerTag,
+      kickerColor: ownerColor,
+      title: `${mDef.name.toUpperCase()} (BOLA #${b.num})`,
+      iconHtml: ballMutationSvg(b.mutation, 30, isPlayer ? "player" : "enemy"),
+      desc: `Massa fisica: ${b.mass.toFixed(2)}x \xB7 Raio: ${(b.radius / 7.2).toFixed(2)}x do padrao.`,
+      effectText: `${mDef.desc} ${ruleImpact}`,
+      actionLabel: canAimBall ? `${uiIcon("aim_mode", 14)} ALINHAR MIRA NESTA BOLA` : void 0,
+      onAction: canAimBall ? () => {
+        if (cue) {
+          this.state.aimAngle = Math.atan2(b.y - cue.y, b.x - cue.x);
+          this.updateAimSafetyHud();
+        }
+        this.hideInspector();
+      } : void 0
+    });
   }
   inspectTableFeature(feat) {
-    let title = "";
-    let desc = "";
     if (feat.kind === "pocket") {
       const pk = feat.pocket;
+      let kicker = "CACAPA DA MOLDURA";
+      let color2 = "var(--amber-bright)";
+      let title2 = "CACAPA CLASSICA";
+      let desc2 = "Buraco esculpido na moldura de madeira da mesa.";
+      let effect2 = "Engole qualquer bola que entrar no raio da boca. Encacapar bola verde sua mantem seu turno; derrubar a Bola Branca causa FALTA (-1 Vida).";
       if (pk.lockedTurns > 0) {
-        title = `CACAPA TRANCADA (${pk.lockedTurns}T)`;
-        desc = "Cadeado de ferro ativo: rebate qualquer bola ate destrancar.";
+        kicker = "CACAPA BLOQUEADA POR TRUQUE";
+        color2 = "var(--danger)";
+        title2 = `CACAPA TRANCADA (${pk.lockedTurns} TURNO${pk.lockedTurns > 1 ? "S" : ""})`;
+        desc2 = "Grade e cadeado de ferro presos na boca desta cacapa.";
+        effect2 = "Nenhuma bola pode cair aqui! Qualquer bola que bater na boca rebate de volta para o pano ate o cadeado expirar.";
       } else if (pk.kind === "portal") {
-        title = "CACAPA PORTAL";
-        desc = "Teleporta a bola para o par oposto da mesa preservando embalo para dentro do pano.";
+        kicker = "CACAPA MUTANTE";
+        color2 = "var(--cyan)";
+        title2 = "CACAPA PORTAL";
+        desc2 = "Fenda espacial ligada ao outro portal desta mesa.";
+        effect2 = "Nao elimina bolas: qualquer bola que entrar aqui e teleportada imediatamente para o portal par oposto mantendo a velocidade!";
       } else if (pk.kind === "vortex") {
-        title = "CACAPA VORTICE";
-        desc = "Puxa qualquer bola proxima com gravidade forte, inclusive a branca.";
+        kicker = "CACAPA MUTANTE";
+        color2 = "var(--purple)";
+        title2 = "CACAPA VORTICE GRAVITACIONAL";
+        desc2 = "Redemoinho escuro na moldura com atracao gravitacional intensa.";
+        effect2 = "Puxa fortemente a curva de qualquer bola que passar perto, facilitando encacapar bolas dificeis mas aumentando o risco de puxar a Bola Branca!";
       } else if (pk.kind === "gold") {
-        title = "CACAPA DOURADA";
-        desc = "Encacapar sua bola aqui paga +$2 extras na hora.";
+        kicker = "CACAPA BONUS";
+        color2 = "var(--amber-bright)";
+        title2 = "CACAPA DOURADA (+$2)";
+        desc2 = "Cacapa premiada com aro de latao reluzente.";
+        effect2 = "Cada bola aliada encacapada neste buraco paga +$2 extras na hora para gastar no Balcao Clandestino!";
       } else if (pk.kind === "jaw") {
-        title = "CACAPA MANDIBULA";
-        desc = "Cospe para fora bolas lentas; exige pancada firme para engolir.";
+        kicker = "CACAPA MUTANTE";
+        color2 = "var(--danger)";
+        title2 = "CACAPA MANDIBULA";
+        desc2 = "Boca dentada faminta que rejeita tacadas fracas.";
+        effect2 = "Bolas lentas sao cuspidas de volta para a mesa! Exige tacada firme e veloz para vencer os dentes e encacapar.";
       } else if (pk.kind === "boarded") {
-        title = pk.boardBroken ? "CACAPA ARROMBADA" : "CACAPA ENTUPIDA DE MADEIRA";
-        desc = pk.boardBroken ? "As tabuas ja foram quebradas; cacapa aberta." : "Exige uma pancada forte para quebrar as tabuas antes de aceitar bolas.";
+        kicker = pk.boardBroken ? "CACAPA ARROMBADA" : "CACAPA ENTUPIDA";
+        color2 = pk.boardBroken ? "var(--ok-bright)" : "var(--amber)";
+        title2 = pk.boardBroken ? "CACAPA ARROMBADA (ABERTA)" : "CACAPA PREGADA COM TABUAS";
+        desc2 = pk.boardBroken ? "As tabuas de madeira ja foram estilhacadas." : "Boca fechada com ripas de madeira pregadas.";
+        effect2 = pk.boardBroken ? "Funciona agora como uma cacapa aberta normal pelo resto da partida." : "Bloqueia bolas lentas, mas uma pancada forte quebra as tabuas de vez e reabre a cacapa!";
       }
-    } else {
-      const sz = feat.surface;
-      if (sz.kind === "beer") {
-        title = `ZONA: ${sz.label.toUpperCase()}`;
-        desc = "Liquido pegajoso no pano: freia drasticamente bolas normais (Bolas Fantasmas ignoram).";
-      } else if (sz.kind === "ice") {
-        title = `ZONA: ${sz.label.toUpperCase()}`;
-        desc = "Atrito quase zero: as bolas deslizam sem perder velocidade.";
-      } else if (sz.kind === "sandpaper") {
-        title = `ZONA: ${sz.label.toUpperCase()}`;
-        desc = "Lixa grossa: amplifica em 2.4x a curva lateral (efeito Masse/Swerve) da tacada.";
-      } else {
-        title = `ZONA: ${sz.label.toUpperCase()}`;
-        desc = "Mancha escorregadia: entorta levemente a trajetoria de bolas que passam por cima.";
-      }
+      this.openInspectorCard({
+        kicker,
+        kickerColor: color2,
+        title: title2,
+        iconHtml: uiIcon(pk.lockedTurns > 0 ? "warn" : "coin", 24),
+        desc: desc2,
+        effectText: effect2
+      });
+      return;
     }
-    this.elInspector.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <strong style="color:var(--cyan)">${title}</strong>
-        <button class="btn-mini" id="insp-close">X</button>
-      </div>
-      <div style="font-size:11px;color:var(--muted);line-height:1.35">${desc}</div>
-    `;
-    this.elInspector.classList.add("visible");
-    document.getElementById("insp-close")?.addEventListener("click", () => this.hideInspector());
+    const sz = feat.surface;
+    let title = `MANCHA: ${sz.label.toUpperCase()}`;
+    let color = "var(--cyan)";
+    let desc = "Alteracao fisica sobre o feltro desta mesa.";
+    let effect = "";
+    if (sz.kind === "beer") {
+      color = "var(--amber-bright)";
+      desc = "Poca umida e pegajosa de cerveja derramada no pano.";
+      effect = "Multiplica o atrito por 3.4x, freando drasticamente bolas que atravessam a mancha (Bolas Fantasmas flutuam e ignoram).";
+    } else if (sz.kind === "ice") {
+      color = "var(--cyan)";
+      desc = "Placa congelada sobre o pano do porao.";
+      effect = "Reduz o atrito a quase zero (0.12x): qualquer bola que passar por cima desliza longe sem perder embalo!";
+    } else if (sz.kind === "sandpaper") {
+      color = "#fb923c";
+      desc = "Remendo aspero de lixa colado sobre o feltro.";
+      effect = "Amplifica em 2.4x a aderencia do efeito lateral (swerve/curva) e efeito de puxada/seguida da Bola Branca!";
+    } else {
+      color = "var(--purple)";
+      desc = "Mancha escura e escorregadia de oleo de motor.";
+      effect = "Desvia e entorta sutilmente a trajetoria de qualquer bola que cruze a mancha, exigindo cuidado redobrado na mira.";
+    }
+    this.openInspectorCard({
+      kicker: "MANCHA / SUPERFICIE NA MESA",
+      kickerColor: color,
+      title,
+      iconHtml: uiIcon("palette", 24),
+      desc,
+      effectText: effect
+    });
   }
   applyCosmeticChalkJoke() {
     sound.unlock();
@@ -34267,6 +35466,9 @@ var SinucationGame = class {
   }
   bindControls() {
     window.addEventListener("pointerdown", () => sound.unlock(), { once: true });
+    this.elBtnFullscreen.addEventListener("click", () => {
+      void this.toggleFullscreenLandscape();
+    });
     this.elBtnSound.addEventListener("click", () => {
       const muted = sound.toggleMute();
       this.profile.muted = muted;
@@ -34291,6 +35493,12 @@ var SinucationGame = class {
       if (this.state.phase === "title") return;
       this.showDeckPeekModal();
     });
+    this.elBtnSpinToggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.setSpinPopoverOpen(!this.spinPopoverOpen);
+    });
+    this.elBtnSpinClose.addEventListener("click", () => this.setSpinPopoverOpen(false));
+    this.elBtnSpinOk.addEventListener("click", () => this.setSpinPopoverOpen(false));
     this.elBtnSpinReset.addEventListener("click", () => {
       if (this.state.phase !== "player_aim") return;
       this.state.spinTop = 0;
@@ -34308,21 +35516,128 @@ var SinucationGame = class {
       this.updateAimSafetyHud();
     });
     this.elBtnTouchMode.addEventListener("click", () => this.toggleTouchCamMode());
+    this.elBtnWalkExit.addEventListener("click", () => {
+      if (this.touchCamMode) this.toggleTouchCamMode();
+    });
+    this.elBtnWalk1P.addEventListener("click", () => {
+      const now1P = this.scene3d.toggleFirstPersonWalk();
+      this.syncWalk1PButton();
+      this.syncCameraSnapButtons();
+      this.showToast(
+        now1P ? "MODO 1\xAA PESSOA: USE O JOYSTICK PARA CAMINHAR PELO BOTECO!" : "CAMERA ORBITAL LIVRE ATIVA",
+        2.2
+      );
+    });
+    this.elBtnZoomIn.addEventListener("click", () => {
+      this.scene3d.zoomByFactor(0.8);
+      this.syncCameraSnapButtons();
+    });
+    this.elBtnZoomOut.addEventListener("click", () => {
+      this.scene3d.zoomByFactor(1.24);
+      this.syncCameraSnapButtons();
+    });
+    let walkPointerId = null;
+    const updateWalkStick = (e) => {
+      const r = this.scene3d.elementRectLocal(this.elWalkPad);
+      const p = this.scene3d.clientToLocal(e.clientX, e.clientY);
+      const maxR = Math.max(18, r.width * 0.34);
+      let dx = (p.x - r.cx) / maxR;
+      let dy = (p.y - r.cy) / maxR;
+      const mag = Math.hypot(dx, dy);
+      if (mag > 1) {
+        dx /= mag;
+        dy /= mag;
+      }
+      this.walkStickX = dx;
+      this.walkStickY = -dy;
+      this.elWalkKnob.style.left = `${50 + dx * 32}%`;
+      this.elWalkKnob.style.top = `${50 + dy * 32}%`;
+    };
+    const resetWalkStick = (e) => {
+      if (e && walkPointerId !== null && e.pointerId !== walkPointerId) return;
+      walkPointerId = null;
+      this.walkStickX = 0;
+      this.walkStickY = 0;
+      this.elWalkKnob.style.left = "50%";
+      this.elWalkKnob.style.top = "50%";
+    };
+    this.elWalkPad.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      walkPointerId = e.pointerId;
+      this.elWalkPad.setPointerCapture(e.pointerId);
+      updateWalkStick(e);
+    });
+    this.elWalkPad.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== walkPointerId) return;
+      e.stopPropagation();
+      updateWalkStick(e);
+    });
+    this.elWalkPad.addEventListener("pointerup", resetWalkStick);
+    this.elWalkPad.addEventListener("pointercancel", resetWalkStick);
     this.elBtnSnap45.addEventListener("click", () => {
       this.scene3d.snapCamera45();
+      this.syncWalk1PButton();
       this.syncCameraSnapButtons();
     });
     this.elBtnSnapCue.addEventListener("click", () => {
       const cue = this.state.balls.find((b) => b.owner === "cue" && !b.pocketed);
       this.scene3d.snapCameraCue(this.state.aimAngle, cue);
+      this.syncWalk1PButton();
       this.syncCameraSnapButtons();
     });
     this.elBtnSnapTop.addEventListener("click", () => {
       this.scene3d.snapCameraTop();
+      this.syncWalk1PButton();
       this.syncCameraSnapButtons();
     });
-    this.elBtnCue.addEventListener("click", () => this.cycleCue());
+    this.elBtnSnapWest.addEventListener("click", () => {
+      this.scene3d.snapCameraSide("west");
+      this.syncWalk1PButton();
+      this.syncCameraSnapButtons();
+    });
+    this.elBtnSnapNorth.addEventListener("click", () => {
+      this.scene3d.snapCameraSide("north");
+      this.syncWalk1PButton();
+      this.syncCameraSnapButtons();
+    });
+    this.elBtnSnapEast.addEventListener("click", () => {
+      this.scene3d.snapCameraSide("east");
+      this.syncWalk1PButton();
+      this.syncCameraSnapButtons();
+    });
+    this.elBtnOrbitLeft.addEventListener("click", () => {
+      this.scene3d.orbitStepSmooth(-Math.PI / 4);
+      this.syncCameraSnapButtons();
+    });
+    this.elBtnOrbitRight.addEventListener("click", () => {
+      this.scene3d.orbitStepSmooth(Math.PI / 4);
+      this.syncCameraSnapButtons();
+    });
+    this.elBtnSnapBar.addEventListener("click", () => {
+      const spot = this.scene3d.snapCameraBotecoTour();
+      this.syncWalk1PButton();
+      this.syncCameraSnapButtons();
+      this.showToast(`CAMERA BOTECO: ${spot}`, 1.9);
+    });
+    this.elInspector.addEventListener("pointerdown", (e) => e.stopPropagation());
+    this.elVsPlayerCard.addEventListener("click", () => {
+      if (this.state.phase === "title") return;
+      this.inspectPlayerStatusHud();
+    });
+    document.getElementById("vs-center")?.addEventListener("click", () => {
+      if (this.state.phase === "title") return;
+      this.inspectCurrentTableHud();
+    });
+    this.elVsEnemyCard.addEventListener("click", (e) => {
+      if (this.state.phase === "title") return;
+      if (e.target.closest(".top-util-btns")) return;
+      this.inspectOpponentDossier();
+    });
+    this.elBtnCue.addEventListener("click", () => this.inspectActiveCueCard());
     let aimingPointerId = null;
+    let camLookPointerId = null;
+    let lastLookX = 0;
+    let lastLookY = 0;
     let draggingCueBall = false;
     let slingshotActive = false;
     let slingshotCancelled = false;
@@ -34330,21 +35645,49 @@ var SinucationGame = class {
     let lastAimClientX = 0;
     let downClientX = 0;
     let downClientY = 0;
+    let downRawClientX = 0;
+    let downRawClientY = 0;
     let downAimAngle = 0;
     let pointerTravel = 0;
-    const activePointerIds = /* @__PURE__ */ new Set();
+    let holdInspectTimer = null;
+    let holdInspectFired = false;
+    const canvasPointers = /* @__PURE__ */ new Map();
+    let pinchLastDist = 0;
+    let pinchLastMidX = 0;
+    let pinchLastMidY = 0;
+    const clearHoldInspectTimer = () => {
+      if (holdInspectTimer !== null) {
+        clearTimeout(holdInspectTimer);
+        holdInspectTimer = null;
+      }
+    };
+    const syncPinchBaseline = () => {
+      const pts = Array.from(canvasPointers.values());
+      if (pts.length >= 2) {
+        pinchLastDist = Math.max(8, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        pinchLastMidX = (pts[0].x + pts[1].x) * 0.5;
+        pinchLastMidY = (pts[0].y + pts[1].y) * 0.5;
+      }
+    };
     const releaseCanvasDragState = () => {
-      activePointerIds.clear();
+      clearHoldInspectTimer();
+      holdInspectFired = false;
+      canvasPointers.clear();
       aimingPointerId = null;
+      camLookPointerId = null;
       draggingCueBall = false;
       slingshotActive = false;
       slingshotCancelled = false;
+      resetWalkStick();
       this.syncPowerUi(0, false);
-      this.scene3d.controls.enabled = true;
+      this.scene3d.controls.enabled = !this.scene3d.walkFirstPerson;
     };
     window.addEventListener("blur", releaseCanvasDragState);
     this.scene3d.canvas.addEventListener("pointerdown", (e) => {
       this.hideInspector();
+      if (this.spinPopoverOpen) {
+        this.setSpinPopoverOpen(false);
+      }
       if (e.button === 2) {
         if (slingshotActive && this.state.pullPower > 0.02) {
           slingshotCancelled = true;
@@ -34360,25 +35703,92 @@ var SinucationGame = class {
         }
         if (this.state.phase === "selecting_pocket") {
           this.cancelPocketSelection();
+        } else if (this.state.phase === "selecting_stain") {
+          this.finishStainSelection(true);
         }
+        return;
       }
-      activePointerIds.add(e.pointerId);
-      if (activePointerIds.size >= 2) {
+      const locDown = this.scene3d.clientToLocal(e.clientX, e.clientY);
+      canvasPointers.set(e.pointerId, { x: locDown.x, y: locDown.y });
+      if (canvasPointers.size >= 2) {
+        clearHoldInspectTimer();
         if (draggingCueBall) {
           draggingCueBall = false;
-          this.scene3d.controls.enabled = true;
+          this.scene3d.controls.enabled = !this.scene3d.walkFirstPerson;
         }
         if (slingshotActive) {
           slingshotActive = false;
           this.syncPowerUi(0, false);
         }
         aimingPointerId = null;
+        camLookPointerId = null;
+        syncPinchBaseline();
         return;
       }
-      downClientX = e.clientX;
-      downClientY = e.clientY;
+      downClientX = locDown.x;
+      downClientY = locDown.y;
+      downRawClientX = e.clientX;
+      downRawClientY = e.clientY;
       downAimAngle = this.state.aimAngle;
       pointerTravel = 0;
+      holdInspectFired = false;
+      clearHoldInspectTimer();
+      if (this.state.phase === "selecting_stain" && e.button === 0) {
+        const pt = this.scene3d.screenToTable(e.clientX, e.clientY);
+        if (pt && pointInPolygon(pt[0], pt[1], this.state.tableDef.polygon)) {
+          const hitIdx = this.state.surfaces.findIndex((sz) => {
+            const nx = (pt[0] - sz.x) / (sz.rx + 8);
+            const ny = (pt[1] - sz.y) / (sz.ry + 8);
+            return nx * nx + ny * ny <= 1;
+          });
+          this.consumePendingStainTrickIfNeeded();
+          if (hitIdx >= 0) {
+            const old = this.state.surfaces[hitIdx];
+            this.state.surfaces.splice(hitIdx, 1);
+            this.scene3d.rebuildSurfaces(this.state.surfaces);
+            this.scene3d.spawnBurst(old.x, old.y, "#e2e8f0", 14);
+            this.spawnCallout(old.x, old.y, "MANCHA LIMPA!", "#e2e8f0");
+            this.showToast("MANCHA REMOVIDA! TOQUE EM OUTRO PONTO P/ POR MANCHA OU CONCLUA ABAIXO", 2.4);
+            this.updateHud();
+          } else {
+            const labelMap = {
+              beer: "CERVEJA",
+              oil: "OLEO",
+              ice: "GELO",
+              sandpaper: "LIXA"
+            };
+            const colMap = {
+              beer: "#f59e0b",
+              oil: "#c084fc",
+              ice: "#22d3ee",
+              sandpaper: "#fb923c"
+            };
+            this.state.surfaces.push({
+              kind: this.pendingStainKind,
+              x: pt[0],
+              y: pt[1],
+              rx: 66,
+              ry: 40,
+              label: labelMap[this.pendingStainKind]
+            });
+            this.scene3d.rebuildSurfaces(this.state.surfaces);
+            this.scene3d.spawnBurst(pt[0], pt[1], colMap[this.pendingStainKind], 16);
+            this.spawnCallout(
+              pt[0],
+              pt[1],
+              `+${labelMap[this.pendingStainKind]}!`,
+              colMap[this.pendingStainKind]
+            );
+            this.state.phase = "player_aim";
+            this.pendingStainSlotIdx = -1;
+            this.pendingStainConsumed = false;
+            this.updateHud();
+          }
+        } else {
+          this.showToast("TOQUE DENTRO DO PANO DA MESA PARA LIMPAR OU COLOCAR MANCHA", 1.8);
+        }
+        return;
+      }
       if (this.state.phase === "selecting_pocket" && e.button === 0) {
         const pk = this.scene3d.findClosestPocketAtScreen(
           e.clientX,
@@ -34394,16 +35804,17 @@ var SinucationGame = class {
       }
       if (e.button === 0 && this.state.phase === "player_aim") {
         if (this.scene3d.isInteractiveChalkAtScreen(e.clientX, e.clientY)) {
-          this.applyCosmeticChalkJoke();
+          this.inspectSceneHit({ kind: "chalk" });
           return;
         }
         const hitTrick = this.scene3d.findTrickPropAtScreen(e.clientX, e.clientY);
         if (hitTrick) {
-          if (hitTrick.actor === "player") {
-            this.inspectSabotageSlot(hitTrick.index);
-          } else {
-            this.inspectEnemyTrickOnRail(hitTrick.id);
-          }
+          this.inspectSceneHit({
+            kind: "trick",
+            actor: hitTrick.actor,
+            index: hitTrick.index,
+            id: hitTrick.id
+          });
           return;
         }
         const cue = this.state.balls.find((b) => b.owner === "cue" && !b.pocketed);
@@ -34415,9 +35826,38 @@ var SinucationGame = class {
           this.scene3d.controls.enabled = false;
           return;
         }
+        holdInspectTimer = window.setTimeout(() => {
+          holdInspectTimer = null;
+          if (pointerTravel >= 10 || canvasPointers.size !== 1 || draggingCueBall) return;
+          const hit = this.scene3d.findInspectableAtScreen(
+            downRawClientX,
+            downRawClientY,
+            this.state
+          );
+          if (hit) {
+            holdInspectFired = true;
+            slingshotCancelled = true;
+            slingshotActive = false;
+            aimingPointerId = null;
+            camLookPointerId = null;
+            this.syncPowerUi(0, false);
+            this.state.aimAngle = downAimAngle;
+            this.updateAimSafetyHud();
+            this.inspectSceneHit(hit);
+          }
+        }, 340);
+        const outsideTableInAim = !this.touchCamMode && this.scene3d.activeSnap !== "cue" && !this.scene3d.isPointNearTableOrCue(e.clientX, e.clientY, cue);
+        if (this.touchCamMode || this.scene3d.walkFirstPerson || outsideTableInAim) {
+          if (e.pointerType === "touch" || this.scene3d.walkFirstPerson || outsideTableInAim) {
+            camLookPointerId = e.pointerId;
+            lastLookX = locDown.x;
+            lastLookY = locDown.y;
+            return;
+          }
+        }
         if (!this.touchCamMode && cue) {
           aimingPointerId = e.pointerId;
-          lastAimClientX = e.clientX;
+          lastAimClientX = locDown.x;
           draggingCueBall = false;
           slingshotActive = true;
           slingshotCancelled = false;
@@ -34435,25 +35875,85 @@ var SinucationGame = class {
             slingshotStartCueDist = 0;
           }
         }
+        return;
+      }
+      if (e.button === 0) {
+        holdInspectTimer = window.setTimeout(() => {
+          holdInspectTimer = null;
+          if (pointerTravel >= 10 || canvasPointers.size !== 1) return;
+          const hit = this.scene3d.findInspectableAtScreen(
+            downRawClientX,
+            downRawClientY,
+            this.state
+          );
+          if (hit) {
+            holdInspectFired = true;
+            camLookPointerId = null;
+            this.inspectSceneHit(hit);
+          }
+        }, 340);
+      }
+      if (e.button === 0 && (e.pointerType === "touch" || this.touchCamMode || this.scene3d.walkFirstPerson)) {
+        camLookPointerId = e.pointerId;
+        lastLookX = locDown.x;
+        lastLookY = locDown.y;
       }
     });
     window.addEventListener("pointermove", (e) => {
       this.syncCameraSnapButtons();
-      if (this.state.phase === "player_aim" && aimingPointerId === null && e.target === this.scene3d.canvas) {
+      const locMove = this.scene3d.clientToLocal(e.clientX, e.clientY);
+      if (this.state.phase === "player_aim" && aimingPointerId === null && camLookPointerId === null && e.target === this.scene3d.canvas) {
         const overInteractive = this.scene3d.isInteractiveChalkAtScreen(e.clientX, e.clientY) || this.scene3d.findTrickPropAtScreen(e.clientX, e.clientY) !== null;
         this.scene3d.canvas.style.cursor = overInteractive ? "pointer" : "grab";
       }
-      if (e.pointerType === "mouse" && (e.buttons & 1) === 0 && aimingPointerId !== null) {
+      if (e.pointerType === "mouse" && (e.buttons & 1) === 0 && (aimingPointerId !== null || camLookPointerId !== null)) {
         releaseCanvasDragState();
         return;
       }
-      if (activePointerIds.has(e.pointerId)) {
+      if (canvasPointers.has(e.pointerId)) {
+        canvasPointers.set(e.pointerId, { x: locMove.x, y: locMove.y });
         pointerTravel = Math.max(
           pointerTravel,
-          Math.hypot(e.clientX - downClientX, e.clientY - downClientY)
+          Math.hypot(locMove.x - downClientX, locMove.y - downClientY)
         );
+        if (pointerTravel >= 10) {
+          clearHoldInspectTimer();
+        }
       }
-      if (aimingPointerId === e.pointerId && activePointerIds.size === 1 && this.state.phase === "player_aim") {
+      if (canvasPointers.size >= 2 && canvasPointers.has(e.pointerId)) {
+        const pts = Array.from(canvasPointers.values());
+        const dist = Math.max(8, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const midX = (pts[0].x + pts[1].x) * 0.5;
+        const midY = (pts[0].y + pts[1].y) * 0.5;
+        if (pinchLastDist > 0) {
+          const ratio = pinchLastDist / dist;
+          if (Math.abs(ratio - 1) > 4e-3) {
+            this.scene3d.zoomByFactor(Math.max(0.88, Math.min(1.14, ratio)));
+          }
+          const dMidX = midX - pinchLastMidX;
+          const dMidY = midY - pinchLastMidY;
+          if (Math.hypot(dMidX, dMidY) > 0.4) {
+            this.scene3d.panBy(-dMidX * 1.15, dMidY * 1.15);
+          }
+          this.syncCameraSnapButtons();
+        }
+        pinchLastDist = dist;
+        pinchLastMidX = midX;
+        pinchLastMidY = midY;
+        return;
+      }
+      if (camLookPointerId === e.pointerId && canvasPointers.size === 1) {
+        const dx = locMove.x - lastLookX;
+        const dy = locMove.y - lastLookY;
+        lastLookX = locMove.x;
+        lastLookY = locMove.y;
+        if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
+          this.scene3d.lookOrOrbitByScreenDelta(dx, dy);
+          this.syncCameraSnapButtons();
+        }
+        return;
+      }
+      if (aimingPointerId === e.pointerId && canvasPointers.size === 1 && this.state.phase === "player_aim") {
         if (draggingCueBall && this.state.ballInHand) {
           const pt = this.scene3d.screenToTable(e.clientX, e.clientY);
           const cue = this.state.balls.find((b) => b.owner === "cue" && !b.pocketed);
@@ -34489,10 +35989,10 @@ var SinucationGame = class {
         }
         if (slingshotActive && !slingshotCancelled && !this.touchCamMode) {
           if (this.scene3d.activeSnap === "cue") {
-            const dx = e.clientX - lastAimClientX;
-            lastAimClientX = e.clientX;
+            const dx = locMove.x - lastAimClientX;
+            lastAimClientX = locMove.x;
             this.state.aimAngle += dx * 42e-4;
-            const pullPx = e.clientY - downClientY;
+            const pullPx = locMove.y - downClientY;
             const norm = Math.max(0, Math.min(1, (pullPx - 10) / 135));
             this.syncPowerUi(norm, false);
           } else {
@@ -34515,19 +36015,30 @@ var SinucationGame = class {
       }
     });
     const endAimPointer = (e) => {
-      const wasTracked = activePointerIds.has(e.pointerId) || aimingPointerId === e.pointerId;
+      const wasTracked = canvasPointers.has(e.pointerId) || aimingPointerId === e.pointerId || camLookPointerId === e.pointerId;
       if (!wasTracked) return;
-      const wasQuickTap = e.type === "pointerup" && e.button === 0 && pointerTravel < 7 && !draggingCueBall && this.state.phase === "player_aim";
-      const shouldFireSlingshot = e.type === "pointerup" && e.button === 0 && slingshotActive && !slingshotCancelled && !draggingCueBall && pointerTravel >= 10 && this.state.pullPower >= 0.08 && this.state.phase === "player_aim";
+      clearHoldInspectTimer();
+      const alreadyInspectedOnHold = holdInspectFired;
+      holdInspectFired = false;
+      const wasQuickTap = !alreadyInspectedOnHold && e.type === "pointerup" && e.button === 0 && pointerTravel < 10 && !draggingCueBall && this.state.phase !== "selecting_pocket" && this.state.phase !== "selecting_stain" && this.state.phase !== "title";
+      const shouldFireSlingshot = !alreadyInspectedOnHold && e.type === "pointerup" && e.button === 0 && slingshotActive && !slingshotCancelled && !draggingCueBall && pointerTravel >= 10 && this.state.pullPower >= 0.08 && this.state.phase === "player_aim";
       const shotPower = this.state.pullPower;
-      activePointerIds.delete(e.pointerId);
+      canvasPointers.delete(e.pointerId);
+      if (canvasPointers.size >= 2) {
+        syncPinchBaseline();
+      } else {
+        pinchLastDist = 0;
+      }
+      if (camLookPointerId === e.pointerId) {
+        camLookPointerId = null;
+      }
       if (aimingPointerId === e.pointerId) {
         aimingPointerId = null;
         slingshotActive = false;
         slingshotCancelled = false;
         if (draggingCueBall) {
           draggingCueBall = false;
-          this.scene3d.controls.enabled = true;
+          this.scene3d.controls.enabled = !this.scene3d.walkFirstPerson;
         }
       }
       this.syncPowerUi(0, false);
@@ -34536,17 +36047,13 @@ var SinucationGame = class {
         return;
       }
       if (wasQuickTap && e.target === this.scene3d.canvas) {
-        const pt = this.scene3d.screenToTable(e.clientX, e.clientY);
-        const tappedBall = pt !== null && this.state.balls.some(
-          (b) => !b.pocketed && Math.hypot(b.x - pt[0], b.y - pt[1]) <= b.radius * 1.65
-        );
-        if (!tappedBall) {
-          const feat = this.scene3d.findSurfaceOrPocketAtScreen(e.clientX, e.clientY, this.state);
-          if (feat) {
+        const hit = this.scene3d.findInspectableAtScreen(e.clientX, e.clientY, this.state);
+        if (hit) {
+          if (this.state.phase === "player_aim") {
             this.state.aimAngle = downAimAngle;
             this.updateAimSafetyHud();
-            this.inspectTableFeature(feat);
           }
+          this.inspectSceneHit(hit);
         }
       }
     };
@@ -34557,13 +36064,14 @@ var SinucationGame = class {
     this.elFineWheel.addEventListener("pointerdown", (e) => {
       if (this.state.phase !== "player_aim") return;
       fineActive = true;
-      fineLastY = e.clientY;
+      fineLastY = this.scene3d.clientToLocal(e.clientX, e.clientY).y;
       this.elFineWheel.setPointerCapture(e.pointerId);
     });
     this.elFineWheel.addEventListener("pointermove", (e) => {
       if (!fineActive || this.state.phase !== "player_aim") return;
-      const dy = e.clientY - fineLastY;
-      fineLastY = e.clientY;
+      const ly = this.scene3d.clientToLocal(e.clientX, e.clientY).y;
+      const dy = ly - fineLastY;
+      fineLastY = ly;
       this.state.aimAngle += dy * 24e-4;
       this.updateAimSafetyHud();
     });
@@ -34574,12 +36082,11 @@ var SinucationGame = class {
     this.elFineWheel.addEventListener("pointercancel", endFine);
     let spinActive = false;
     const updateSpinFromEvent = (e) => {
-      const rect = this.elSpinPad.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const maxR = rect.width * 0.42;
-      let dx = (e.clientX - cx) / maxR;
-      let dy = (e.clientY - cy) / maxR;
+      const r = this.scene3d.elementRectLocal(this.elSpinPad);
+      const p = this.scene3d.clientToLocal(e.clientX, e.clientY);
+      const maxR = Math.max(14, r.width * 0.42);
+      let dx = (p.x - r.cx) / maxR;
+      let dy = (p.y - r.cy) / maxR;
       const mag = Math.hypot(dx, dy);
       if (mag > 1) {
         dx /= mag;
@@ -34612,10 +36119,10 @@ var SinucationGame = class {
     let pullingCue = false;
     let pullCancelled = false;
     const updatePullFromEvent = (e) => {
-      const rect = this.elPowerTrack.getBoundingClientRect();
-      const centerTrackX = rect.left + rect.width / 2;
-      pullCancelled = Math.abs(e.clientX - centerTrackX) > 54;
-      const norm = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
+      const r = this.scene3d.elementRectLocal(this.elPowerTrack);
+      const p = this.scene3d.clientToLocal(e.clientX, e.clientY);
+      pullCancelled = Math.abs(p.x - r.cx) > 54;
+      const norm = Math.max(0, Math.min(1, (p.y - r.top) / Math.max(1, r.height)));
       this.syncPowerUi(pullCancelled ? 0 : norm, pullCancelled);
     };
     this.elPowerTrack.addEventListener("pointerdown", (e) => {
@@ -34670,6 +36177,8 @@ var SinucationGame = class {
           this.showToast("TACADA CANCELADA", 1.1);
         } else if (this.state.phase === "selecting_pocket") {
           this.cancelPocketSelection();
+        } else if (this.state.phase === "selecting_stain") {
+          this.finishStainSelection(true);
         } else if (this.elInspector.classList.contains("visible")) {
           this.hideInspector();
         } else if (this.state.phase === "player_aim") {
@@ -34715,6 +36224,43 @@ var SinucationGame = class {
       this.updateHud();
     }
   }
+  consumePendingStainTrickIfNeeded() {
+    if (this.pendingStainConsumed) return;
+    this.pendingStainConsumed = true;
+    sound.playSabotage("pano_mancha");
+    this.state.stats.sabotagesUsed++;
+    const idx = this.pendingStainSlotIdx >= 0 && this.state.playerItems[this.pendingStainSlotIdx] === "pano_mancha" ? this.pendingStainSlotIdx : this.state.playerItems.indexOf("pano_mancha");
+    if (idx >= 0) {
+      this.scene3d.triggerTrickUse3D("player", idx, "pano_mancha");
+      this.queueTrickShowcase("player", "use", "pano_mancha");
+      this.state.playerItems.splice(idx, 1);
+    }
+  }
+  wipeAllTableStainsNow() {
+    if (this.state.surfaces.length === 0) {
+      this.showToast("O PANO JA ESTA SEM MANCHAS! TOQUE NA MESA PARA COLOCAR UMA", 1.8);
+      return;
+    }
+    this.consumePendingStainTrickIfNeeded();
+    for (const sz of this.state.surfaces) {
+      this.scene3d.spawnBurst(sz.x, sz.y, "#e2e8f0", 12);
+    }
+    this.state.surfaces = [];
+    this.scene3d.rebuildSurfaces(this.state.surfaces);
+    this.showToast("PANO LIMPO! AGORA TOQUE NA MESA P/ DERRAMAR NOVA MANCHA OU CLIQUE PRONTO", 2.6);
+    this.updateHud();
+  }
+  finishStainSelection(cancelledIfUnused = false) {
+    if (this.state.phase !== "selecting_stain") return;
+    const unused = !this.pendingStainConsumed;
+    this.state.phase = "player_aim";
+    this.pendingStainSlotIdx = -1;
+    this.pendingStainConsumed = false;
+    if (unused && cancelledIfUnused) {
+      this.showToast("PANO E COPO GUARDADO DE VOLTA NA BANDEJA", 1.4);
+    }
+    this.updateHud();
+  }
   aimAtScreenPoint(clientX, clientY) {
     const cue = this.state.balls.find((b) => b.owner === "cue" && !b.pocketed);
     if (!cue) return;
@@ -34729,12 +36275,22 @@ var SinucationGame = class {
   }
   toggleTouchCamMode() {
     this.touchCamMode = !this.touchCamMode;
+    if (!this.touchCamMode && this.scene3d.walkFirstPerson) {
+      this.scene3d.snapCamera45();
+    }
     this.scene3d.setTouchCameraMode(this.touchCamMode);
-    this.elBtnTouchMode.innerHTML = this.touchCamMode ? `${uiIcon("cam_mode", 14)}<span>CAM</span>` : `${uiIcon("aim_mode", 14)}<span>MIRA</span>`;
+    this.walkStickX = 0;
+    this.walkStickY = 0;
+    this.elWalkKnob.style.left = "50%";
+    this.elWalkKnob.style.top = "50%";
+    this.elWalkHud.classList.toggle("visible", this.touchCamMode);
+    this.syncWalk1PButton();
+    this.syncCameraSnapButtons();
+    this.elBtnTouchMode.innerHTML = this.touchCamMode ? `${uiIcon("aim_mode", 13)}<span>SAIR CAM</span>` : `${uiIcon("walk", 14)}<span>ANDAR/CAM</span>`;
     this.elBtnTouchMode.classList.toggle("active-mode", this.touchCamMode);
     this.showToast(
-      this.touchCamMode ? "ARRASTE 1 DEDO: GIRAR E INCLINAR CAMERA" : "ARRASTE 1 DEDO: MIRAR TACO (2 DEDOS: CAMERA)",
-      1.6
+      this.touchCamMode ? "CAMERA LIVRE: JOYSTICK CAMINHA PELO BAR E 1 DEDO GIRA 360\xB0" : "MODO MIRA ATIVO (ARRASTE FORA DA MESA OU 2 DEDOS MOVE CAMERA)",
+      2.4
     );
   }
   syncCameraSnapButtons() {
@@ -34742,6 +36298,10 @@ var SinucationGame = class {
     this.elBtnSnap45.classList.toggle("active-snap", s === "45");
     this.elBtnSnapCue.classList.toggle("active-snap", s === "cue");
     this.elBtnSnapTop.classList.toggle("active-snap", s === "top");
+    this.elBtnSnapWest.classList.toggle("active-snap", s === "west");
+    this.elBtnSnapNorth.classList.toggle("active-snap", s === "north");
+    this.elBtnSnapEast.classList.toggle("active-snap", s === "east");
+    this.elBtnSnapBar.classList.toggle("active-snap", s === "bar");
   }
   cycleCue() {
     if (this.state.phase !== "player_aim" || this.state.cues.length <= 1) {
@@ -34759,8 +36319,28 @@ var SinucationGame = class {
     const yPct = 50 - this.state.spinTop * 38;
     this.elSpinDot.style.left = `${xPct}%`;
     this.elSpinDot.style.top = `${yPct}%`;
+    this.elSpinMiniDot.style.left = `${50 + this.state.spinSide * 34}%`;
+    this.elSpinMiniDot.style.top = `${50 - this.state.spinTop * 34}%`;
     const hasSpin = Math.hypot(this.state.spinSide, this.state.spinTop) > 0.04;
     this.elBtnSpinReset.classList.toggle("active", hasSpin);
+    this.elBtnSpinToggle.classList.toggle("has-spin", hasSpin);
+    this.elSpinToggleLabel.textContent = hasSpin ? "EFEITO*" : "EFEITO";
+    if (!hasSpin) {
+      this.elSpinReadout.textContent = "CENTRO (SEM EFEITO)";
+    } else {
+      const parts = [];
+      if (Math.abs(this.state.spinTop) > 0.08) {
+        parts.push(
+          `${this.state.spinTop > 0 ? "TOPO" : "PUXADA"} ${Math.round(Math.abs(this.state.spinTop) * 100)}%`
+        );
+      }
+      if (Math.abs(this.state.spinSide) > 0.08) {
+        parts.push(
+          `${this.state.spinSide > 0 ? "DIR" : "ESQ"} ${Math.round(Math.abs(this.state.spinSide) * 100)}%`
+        );
+      }
+      this.elSpinReadout.textContent = parts.join(" \xB7 ") || "EFEITO LEVE";
+    }
     this.updateAimSafetyHud();
   }
   syncPowerUi(norm, cancelling) {
@@ -34782,8 +36362,11 @@ var SinucationGame = class {
     const jitterOffset = (Math.random() + Math.random() - 1) * totalJitter;
     const finalAngle = this.state.aimAngle + jitterOffset;
     const rawSpeed = (172 + powerNorm * 980) * cueDef.powerMult * mods.powerMult;
-    const baseSpeed = Math.min(1620, rawSpeed);
-    cueBall.mass = cueDef.cueMassMult;
+    const maxSpeedCap = mods.superPower ? 2680 : 1620;
+    const baseSpeed = Math.min(maxSpeedCap, rawSpeed);
+    cueBall.mass = cueDef.cueMassMult * (mods.superPower ? 1.45 : 1);
+    cueBall.ghostPassLeft = mods.ghostCuePass ? 1 : 0;
+    cueBall.ghostPhasedBallId = -1;
     cueBall.vx = Math.cos(finalAngle) * baseSpeed;
     cueBall.vy = Math.sin(finalAngle) * baseSpeed;
     cueBall.spinTop = this.state.spinTop * cueDef.spinMult;
@@ -34795,6 +36378,30 @@ var SinucationGame = class {
       mods.magnetPull += 0.65;
     }
     for (const b of this.state.balls) b.railBounces = 0;
+    if (mods.superPower) {
+      this.scene3d.spawnBurst(cueBall.x, cueBall.y, "#ff4500", 22);
+      this.hitstopTimer = 0.06;
+      this.scene3d.addShake(9.5, true);
+    }
+    if (mods.multiCue) {
+      let nextId = Math.max(0, ...this.state.balls.map((b) => b.id)) + 1;
+      for (const spreadRad of [-0.145, 0.145]) {
+        const cAng = finalAngle + spreadRad;
+        const clone2 = createBall(nextId++, 0, "cue", "classic", cueBall.x, cueBall.y);
+        clone2.isTempCueClone = true;
+        clone2.mass = cueBall.mass;
+        clone2.ghostPassLeft = mods.ghostCuePass ? 1 : 0;
+        clone2.ghostPhasedBallId = -1;
+        clone2.vx = Math.cos(cAng) * (baseSpeed * 0.96);
+        clone2.vy = Math.sin(cAng) * (baseSpeed * 0.96);
+        clone2.spinTop = cueBall.spinTop;
+        clone2.spinSide = cueBall.spinSide;
+        clone2.swerve = cueBall.swerve;
+        this.state.balls.push(clone2);
+      }
+      this.scene3d.spawnBurst(cueBall.x, cueBall.y, "#38bdf8", 18);
+      this.scene3d.syncBalls(this.state.balls, false);
+    }
     if (cueDef.shotgunPulse) {
       this.scene3d.spawnBurst(cueBall.x, cueBall.y, "#f59e0b", 12);
       for (const other of this.state.balls) {
@@ -34820,7 +36427,8 @@ var SinucationGame = class {
     this.scene3d.addShake(powerNorm * 4.5);
     this.activeReport = createShotReport();
     this.simElapsed = 0;
-    this.scene3d.controls.enabled = true;
+    this.setSpinPopoverOpen(false);
+    this.scene3d.controls.enabled = !this.scene3d.walkFirstPerson;
     this.state.phase = "simulating";
     this.hideInspector();
     this.updateHud();
@@ -34942,6 +36550,84 @@ var SinucationGame = class {
     } else if (itemId === "magnet_pulse") {
       myMods.magnetPull += 1;
       this.showToast("IMA ATIVO: CACAPAS PUXAM SUAS BOLAS NESTA TACADA!", 2);
+    } else if (itemId === "super_potencia") {
+      myMods.superPower = true;
+      myMods.powerMult *= 2.35;
+      const cue = this.state.balls.find((b) => b.owner === "cue" && !b.pocketed);
+      if (cue) this.scene3d.spawnBurst(cue.x, cue.y, "#ff4500", 16);
+      this.showToast("COICE DO CAPETA: POTENCIA SOBRENATURAL (2.35X) NESTA TACADA!", 2.4);
+    } else if (itemId === "clone_branca") {
+      myMods.multiCue = true;
+      const cue = this.state.balls.find((b) => b.owner === "cue" && !b.pocketed);
+      if (cue) this.scene3d.spawnBurst(cue.x, cue.y, "#38bdf8", 16);
+      this.showToast("BRANCA TRIPLA PRONTA: A BRANCA VAI SE MULTIPLICAR EM 3 NO TIRO!", 2.4);
+    } else if (itemId === "mao_boba") {
+      this.state.ballInHand = true;
+      const cue = this.state.balls.find((b) => b.owner === "cue" && !b.pocketed);
+      if (cue) {
+        this.scene3d.spawnBurst(cue.x, cue.y, "#22d3ee", 16);
+        this.spawnCallout(cue.x, cue.y, "BOLA NA MAO!", "#22d3ee");
+      }
+      this.showToast("MAO BOBA: ARRASTE A BOLA BRANCA PARA QUALQUER PONTO LIVRE!", 2.4);
+    } else if (itemId === "passe_fantasma") {
+      myMods.ghostCuePass = true;
+      const cue = this.state.balls.find((b) => b.owner === "cue" && !b.pocketed);
+      if (cue) {
+        cue.ghostPassLeft = 1;
+        cue.ghostPhasedBallId = -1;
+        this.scene3d.spawnBurst(cue.x, cue.y, "#6ee7b7", 16);
+        this.scene3d.syncBalls(this.state.balls, false);
+      }
+      this.showToast("PASSE FANTASMA: A BRANCA VAI ATRAVESSAR A 1\xAA BOLA QUE ENCOSTAR!", 2.5);
+    } else if (itemId === "bola_extra_rival") {
+      const targetOwner = actor === "player" ? "enemy" : "player";
+      const nextId = Math.max(0, ...this.state.balls.map((b) => b.id)) + 1;
+      const nextNum = this.state.balls.filter((b) => b.owner === targetOwner).length + (targetOwner === "enemy" ? 9 : 1);
+      const spot = findSafeSpotNear(
+        this.state.tableDef.rackCenter[0] * 0.52,
+        (Math.random() - 0.5) * 90,
+        this.state.tableDef,
+        this.state.balls,
+        this.state.pockets,
+        targetOwner,
+        18
+      ) ?? [35, 0];
+      const extraBall = createBall(nextId, nextNum, targetOwner, "classic", spot[0], spot[1]);
+      this.state.balls.push(extraBall);
+      this.scene3d.syncBalls(this.state.balls, false);
+      this.scene3d.spawnBurst(
+        spot[0],
+        spot[1],
+        targetOwner === "enemy" ? "#ef4444" : "#22c55e",
+        20
+      );
+      this.spawnCallout(
+        spot[0],
+        spot[1],
+        targetOwner === "enemy" ? "+1 BOLA PRO RIVAL!" : "+1 BOLA PRA VOCE!",
+        targetOwner === "enemy" ? "#ef4444" : "#22c55e"
+      );
+      this.showToast(
+        targetOwner === "enemy" ? "BOLA CLANDESTINA JOGADA NA MESA: +1 BOLA PRO ADVERSARIO LIMPAR!" : "O RIVAL JOGOU +1 BOLA EXTRA PRO SEU GRUPO!",
+        2.5
+      );
+    } else if (itemId === "pano_mancha") {
+      if (actor === "enemy") {
+        const pBall = this.state.balls.find((b) => b.owner === "player" && !b.pocketed);
+        const sx = pBall ? pBall.x * 0.55 : -40;
+        const sy = pBall ? pBall.y * 0.55 : 0;
+        this.state.surfaces.push({
+          kind: "beer",
+          x: sx,
+          y: sy,
+          rx: 64,
+          ry: 38,
+          label: "CERVEJA"
+        });
+        this.scene3d.rebuildSurfaces(this.state.surfaces);
+        this.scene3d.spawnBurst(sx, sy, "#f59e0b", 14);
+        this.showToast("RIVAL DERRAMOU CERVEJA NO PANO!", 2.2);
+      }
     } else if (itemId === "padlock" && pocketId !== void 0) {
       const pk = this.state.pockets.find((p) => p.id === pocketId);
       if (pk) {
@@ -34988,11 +36674,25 @@ var SinucationGame = class {
     const rep = this.activeReport;
     const wasBreakShot = this.state.isBreakShot;
     this.state.isBreakShot = false;
+    const hadClones = this.state.balls.some((b) => b.isTempCueClone);
+    if (hadClones) {
+      for (const b of this.state.balls) {
+        if (b.isTempCueClone && !b.pocketed) {
+          this.scene3d.spawnBurst(b.x, b.y, "#38bdf8", 10);
+        }
+      }
+      this.state.balls = this.state.balls.filter((b) => !b.isTempCueClone);
+    }
     const cueBall = this.state.balls.find((b) => b.owner === "cue");
     let scratchPocketX = 0;
     let scratchPocketY = 0;
     if (cueBall) {
       cueBall.mass = 1;
+      cueBall.ghostPassLeft = 0;
+      cueBall.ghostPhasedBallId = -1;
+      if (hadClones) {
+        this.scene3d.syncBalls(this.state.balls, false);
+      }
       if (cueBall.pocketed) {
         scratchPocketX = cueBall.pocketTargetX || cueBall.x;
         scratchPocketY = cueBall.pocketTargetY || cueBall.y;
@@ -35278,59 +36978,59 @@ var SinucationGame = class {
     this.state.shopOffers = offers;
   }
   inspectSabotageSlot(idx) {
-    if (this.state.phase !== "player_aim") return;
     const id = this.state.playerItems[idx];
     if (!id) return;
     const def = SABOTAGES[id];
-    this.elInspector.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div style="display:flex;align-items:center;gap:8px">
-          ${trickSvg(id, 28)}
-          <strong style="color:var(--ok-bright)">${def.name.toUpperCase()}</strong>
-        </div>
-        <button class="icon-btn" id="insp-close" style="width:26px;height:26px">${uiIcon("close", 14)}</button>
-      </div>
-      <div style="font-size:11.5px;color:var(--muted);line-height:1.35">${def.desc}</div>
-      <button class="btn-primary" id="insp-use">${uiIcon("play", 13)} USAR TRUQUE AGORA</button>
-    `;
-    this.elInspector.classList.add("visible");
-    document.getElementById("insp-close")?.addEventListener("click", () => this.hideInspector());
-    document.getElementById("insp-use")?.addEventListener("click", () => {
-      this.hideInspector();
-      if (id === "padlock") {
-        const hasValidTarget = this.state.pockets.some(
-          (p) => p.kind !== "portal" && p.lockedTurns <= 0 && !(p.kind === "boarded" && !p.boardBroken)
-        );
-        if (!hasValidTarget) {
-          this.showToast("NENHUMA CACAPA ABERTA DISPONIVEL PARA TRANCAR", 1.8);
+    const canUseNow = this.state.phase === "player_aim";
+    this.openInspectorCard({
+      kicker: `SEU TRUQUE [SLOT ${idx + 1}]`,
+      kickerColor: "var(--ok-bright)",
+      title: def.name.toUpperCase(),
+      iconHtml: trickSvg(id, 28),
+      desc: "Truque clandestino apoiado com aura verde na sua borda da mesa (consumivel de uso unico).",
+      effectText: def.desc,
+      actionLabel: canUseNow ? `${uiIcon("play", 13)} USAR TRUQUE AGORA` : void 0,
+      onAction: canUseNow ? () => {
+        this.hideInspector();
+        if (id === "pano_mancha") {
+          this.pendingStainSlotIdx = idx;
+          this.pendingStainConsumed = false;
+          this.pendingStainKind = "beer";
+          this.state.phase = "selecting_stain";
+          this.updateHud();
           return;
         }
-        this.state.phase = "selecting_pocket";
+        if (id === "padlock") {
+          const hasValidTarget = this.state.pockets.some(
+            (p) => p.kind !== "portal" && p.lockedTurns <= 0 && !(p.kind === "boarded" && !p.boardBroken)
+          );
+          if (!hasValidTarget) {
+            this.showToast("NENHUMA CACAPA ABERTA DISPONIVEL PARA TRANCAR", 1.8);
+            return;
+          }
+          this.state.phase = "selecting_pocket";
+          this.updateHud();
+          return;
+        }
+        if (this.applySabotageEffect("player", id)) {
+          this.scene3d.triggerTrickUse3D("player", idx, id);
+          this.queueTrickShowcase("player", "use", id);
+          this.state.playerItems.splice(idx, 1);
+        }
         this.updateHud();
-        return;
-      }
-      if (this.applySabotageEffect("player", id)) {
-        this.scene3d.triggerTrickUse3D("player", idx, id);
-        this.queueTrickShowcase("player", "use", id);
-        this.state.playerItems.splice(idx, 1);
-      }
-      this.updateHud();
+      } : void 0
     });
   }
   inspectRelicSlot(id) {
     const def = RELICS[id];
-    this.elInspector.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div style="display:flex;align-items:center;gap:8px">
-          ${relicSvg(id, 26)}
-          <strong style="color:#fde68a">${def.name.toUpperCase()}</strong>
-        </div>
-        <button class="icon-btn" id="insp-close" style="width:26px;height:26px">${uiIcon("close", 14)}</button>
-      </div>
-      <div style="font-size:11.5px;color:var(--muted);line-height:1.35">${def.desc}</div>
-    `;
-    this.elInspector.classList.add("visible");
-    document.getElementById("insp-close")?.addEventListener("click", () => this.hideInspector());
+    this.openInspectorCard({
+      kicker: "AMULETO PASSIVO PERMANENTE",
+      kickerColor: "#fde68a",
+      title: def.name.toUpperCase(),
+      iconHtml: relicSvg(id, 28),
+      desc: "Reliquia de bolso ativa durante todas as mesas restantes da sua campanha.",
+      effectText: def.desc
+    });
   }
   hideInspector() {
     this.elInspector.classList.remove("visible");
@@ -35338,6 +37038,7 @@ var SinucationGame = class {
   showModal(html, mode = "standard") {
     this.keysDown.clear();
     this.spaceCharging = false;
+    this.setSpinPopoverOpen(false);
     this.elModal.innerHTML = html;
     this.elModal.classList.toggle("peek-3d", mode === "peek-3d");
     this.elModal.classList.toggle("title-hub-bg", mode === "title-hub");
@@ -35380,7 +37081,7 @@ var SinucationGame = class {
       `
       <div class="modal-card title-hub-card">
         <div>
-          <span class="logo-badge">TEFO GAMES \xB7 V0.8</span>
+          <span class="logo-badge">TEFO GAMES \xB7 V0.9</span>
           <h1 class="hero-logo">SINUCATION</h1>
           <p class="modal-sub" style="max-width:440px;margin:4px auto 0">
             Sinuca 3D clandestina de eliminacao tatica e mutacao de boteco. Limpe suas bolas + Bola 8 ou apague as vidas do rival na base do truque sujo.
@@ -35740,7 +37441,7 @@ var SinucationGame = class {
               <div class="card-art-medallion">${trickSvg("padlock", 32)}</div>
               <h4>TRUQUES 3D NA MOLDURA E CAMERA</h4>
             </div>
-            <p>Truques ficam em pe na moldura da mesa (aura verde = seus; aura vermelha = rival). Clique neles para usar ou espiar! Camera: WASD, Botao Direito/2 dedos, R volta p/ 45\xB0.</p>
+            <p>Truques ficam em pe na moldura da mesa (verde = seus; vermelha = rival). No celular ou PC: use <strong>ANDAR/CAM</strong> para caminhar pelo boteco com joystick (e 1\xAA pessoa), arraste fora da mesa ou use os 9 angulos rapidos!</p>
           </div>
         </div>
       `;
@@ -36226,10 +37927,29 @@ var SinucationGame = class {
       this.elActionHint.innerHTML = `
         ${trickSvg("padlock", 20)}
         <span style="color:var(--amber-bright);font-weight:800">TOQUE NUMA CACAPA ABERTA PARA TRANCAR</span>
-        <button class="btn-mini" id="btn-cancel-padlock">CANCELAR (ESC)</button>
+        <button class="btn-mini" id="btn-cancel-padlock">CANCELAR</button>
       `;
       this.elActionHint.classList.add("visible");
       document.getElementById("btn-cancel-padlock")?.addEventListener("click", () => this.cancelPocketSelection());
+    } else if (s.phase === "selecting_stain") {
+      const k = this.pendingStainKind;
+      this.elActionHint.innerHTML = `
+        <button class="btn-mini" id="btn-wipe-stains" style="border-color:#e2e8f0">LIMPAR (${s.surfaces.length})</button>
+        <button class="btn-mini ${k === "beer" ? "active-mode" : ""}" data-stain-k="beer">CERVEJA</button>
+        <button class="btn-mini ${k === "oil" ? "active-mode" : ""}" data-stain-k="oil">OLEO</button>
+        <button class="btn-mini ${k === "ice" ? "active-mode" : ""}" data-stain-k="ice">GELO</button>
+        <span style="color:var(--amber-bright);font-weight:800;font-size:10px">TOQUE NO PANO</span>
+        <button class="btn-mini" id="btn-done-stain">${this.pendingStainConsumed ? "PRONTO" : "CANCELAR"}</button>
+      `;
+      this.elActionHint.classList.add("visible");
+      document.getElementById("btn-wipe-stains")?.addEventListener("click", () => this.wipeAllTableStainsNow());
+      this.elActionHint.querySelectorAll("[data-stain-k]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.pendingStainKind = btn.dataset.stainK;
+          this.updateHud();
+        });
+      });
+      document.getElementById("btn-done-stain")?.addEventListener("click", () => this.finishStainSelection(true));
     } else if (s.phase === "player_aim" && s.ballInHand) {
       this.elActionHint.innerHTML = `
         <span style="color:var(--cyan);display:inline-flex">${uiIcon("move4", 16)}</span>
@@ -36294,7 +38014,8 @@ var SinucationGame = class {
           s.pockets,
           s.surfaces,
           cueDef.cueMassMult,
-          s.pullPower
+          s.pullPower,
+          s.playerMods.ghostCuePass
         );
         const targetOwner = pLeft > 0 ? "player" : "eight";
         const breakLegal = s.isBreakShot && prev.hitBall !== null && prev.hitBall.owner !== "eight";
@@ -36311,6 +38032,8 @@ var SinucationGame = class {
       safetyHtml = `<span class="safety-tag safety-warn">VEZ DO RIVAL</span>`;
     } else if (s.phase === "selecting_pocket") {
       safetyHtml = `<span class="safety-tag safety-ok">ESCOLHA A CACAPA</span>`;
+    } else if (s.phase === "selecting_stain") {
+      safetyHtml = `<span class="safety-tag safety-hand">LIMPE OU TOQUE P/ MANCHA</span>`;
     }
     slot.innerHTML = safetyHtml;
   }
@@ -36326,14 +38049,14 @@ var SinucationGame = class {
     }
     const dt = rawDt * this.timeScale;
     if (!this.elModal.classList.contains("visible")) {
-      const panSpd = 290;
-      let panRight = 0;
-      let panFwd = 0;
+      const panSpd = this.scene3d.walkFirstPerson ? 215 : 290;
+      let panRight = this.walkStickX * panSpd * rawDt;
+      let panFwd = this.walkStickY * panSpd * rawDt;
       if (this.keysDown.has("KeyW")) panFwd += panSpd * rawDt;
       if (this.keysDown.has("KeyS")) panFwd -= panSpd * rawDt;
       if (this.keysDown.has("KeyD")) panRight += panSpd * rawDt;
       if (this.keysDown.has("KeyA")) panRight -= panSpd * rawDt;
-      if (panRight !== 0 || panFwd !== 0) {
+      if (Math.abs(panRight) > 1e-3 || Math.abs(panFwd) > 1e-3) {
         this.scene3d.panBy(panRight, panFwd);
         this.syncCameraSnapButtons();
       }

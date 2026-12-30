@@ -23,6 +23,13 @@ export type UiIconName =
   | 'cam_45'
   | 'cam_cue'
   | 'cam_top'
+  | 'walk'
+  | 'orbit_l'
+  | 'orbit_r'
+  | 'zoom_in'
+  | 'zoom_out'
+  | 'eye'
+  | 'fullscreen'
   | 'bag_balls'
   | 'arrow_right'
   | 'close';
@@ -72,6 +79,20 @@ export function uiIcon(name: UiIconName, size = 16): string {
       return `<svg ${s}><circle cx="15" cy="9" r="4.5" stroke="currentColor" stroke-width="2"/><path d="M3 21L12 12" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>`;
     case 'cam_top':
       return `<svg ${s}><rect x="3" y="5" width="18" height="14" rx="1.5" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="12" r="1.8" fill="currentColor"/><circle cx="15" cy="10" r="1.5" fill="currentColor"/><circle cx="15" cy="14" r="1.5" fill="currentColor"/></svg>`;
+    case 'walk':
+      return `<svg ${s}><circle cx="12.5" cy="4.5" r="2.2" fill="currentColor"/><path d="M9.5 9.5L12.5 8L15.5 10.5L17.5 13M12.2 8.5L10.8 14L7.5 20M11.8 14L15 16.5L16.2 20.5M9.5 9.5L7 12.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    case 'orbit_l':
+      return `<svg ${s}><path d="M8 7L4 11L8 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 11H14.5C17.8 11 20 12.8 20 15.2C20 17.5 17.8 19 14.5 19H11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    case 'orbit_r':
+      return `<svg ${s}><path d="M16 7L20 11L16 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 11H9.5C6.2 11 4 12.8 4 15.2C4 17.5 6.2 19 9.5 19H13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    case 'zoom_in':
+      return `<svg ${s}><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2.1"/><path d="M15.5 15.5L20.5 20.5M10.5 7.5V13.5M7.5 10.5H13.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    case 'zoom_out':
+      return `<svg ${s}><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2.1"/><path d="M15.5 15.5L20.5 20.5M7.5 10.5H13.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    case 'eye':
+      return `<svg ${s}><path d="M2.5 12C4.5 7.5 8 5.2 12 5.2C16 5.2 19.5 7.5 21.5 12C19.5 16.5 16 18.8 12 18.8C8 18.8 4.5 16.5 2.5 12Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>`;
+    case 'fullscreen':
+      return `<svg ${s}><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     case 'bag_balls':
       return `<svg ${s}><circle cx="12" cy="7.5" r="4" fill="#22c55e" stroke="#052e16" stroke-width="1.4"/><circle cx="7.8" cy="15.2" r="4" fill="#eab308" stroke="#422006" stroke-width="1.4"/><circle cx="16.2" cy="15.2" r="4" fill="#f8fafc" stroke="#1e293b" stroke-width="1.4"/></svg>`;
     case 'arrow_right':
@@ -246,6 +267,49 @@ export function trickSvg(id: SabotageId, size = 34): string {
     return `<svg ${s}>
       <polygon points="19,3 23,8 29,6 29,12 35,15 31,20 35,25 29,27 28,33 22,30 19,35 15,30 9,33 9,27 3,24 7,19 3,14 9,12 10,6 16,8" fill="#94a3b8" stroke="#ef4444" stroke-width="1.4"/>
       <circle cx="19" cy="19" r="5" fill="#dc2626"/>
+    </svg>`;
+  }
+  if (id === 'super_potencia') {
+    return `<svg ${s}>
+      <polygon points="21,3 9,20 18,20 15,35 29,16 20,16" fill="#ff4500" stroke="#fde047" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="19" cy="19" r="14" stroke="rgba(253,224,71,0.45)" stroke-width="1.3" stroke-dasharray="3 2"/>
+    </svg>`;
+  }
+  if (id === 'clone_branca') {
+    return `<svg ${s}>
+      <circle cx="11" cy="23" r="6.5" fill="#e0f2fe" stroke="#22d3ee" stroke-width="1.8"/>
+      <circle cx="27" cy="23" r="6.5" fill="#e0f2fe" stroke="#22d3ee" stroke-width="1.8"/>
+      <circle cx="19" cy="13" r="7.5" fill="#ffffff" stroke="#0284c7" stroke-width="2"/>
+      <circle cx="17" cy="11" r="2" fill="#38bdf8"/>
+    </svg>`;
+  }
+  if (id === 'mao_boba') {
+    return `<svg ${s}>
+      <circle cx="19" cy="24" r="7.5" fill="#ffffff" stroke="#22d3ee" stroke-width="2"/>
+      <path d="M19 4L15.5 8.5H22.5L19 4ZM6 24L10.5 20.5V27.5L6 24ZM32 24L27.5 20.5V27.5L32 24Z" fill="#22d3ee"/>
+      <path d="M19 8V15" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (id === 'passe_fantasma') {
+    return `<svg ${s}>
+      <circle cx="19" cy="19" r="8" stroke="#ef4444" stroke-width="1.8" stroke-dasharray="3 2" fill="rgba(239,68,68,0.18)"/>
+      <path d="M4 27L33 11" stroke="#6ee7b7" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="29" cy="13" r="5" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/>
+    </svg>`;
+  }
+  if (id === 'bola_extra_rival') {
+    return `<svg ${s}>
+      <circle cx="18" cy="20" r="10.5" fill="#dc2626" stroke="#fecaca" stroke-width="1.8"/>
+      <circle cx="15" cy="16.5" r="3" fill="rgba(255,255,255,0.45)"/>
+      <circle cx="28" cy="10" r="6.5" fill="#111" stroke="#fde047" stroke-width="1.6"/>
+      <path d="M28 7V13M25 10H31" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (id === 'pano_mancha') {
+    return `<svg ${s}>
+      <ellipse cx="20" cy="26" rx="12" ry="6.5" fill="#d97706" stroke="#fde047" stroke-width="1.5"/>
+      <path d="M8 14L19 7L28 13L17 20Z" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
+      <circle cx="28" cy="22" r="2.5" fill="#f59e0b"/>
     </svg>`;
   }
   return `<svg ${s}>

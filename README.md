@@ -1,38 +1,26 @@
-# Sinucation (v0.8)
+# Sinucation (v0.9)
 
 **Estudio:** Tefo Games (subdivisao Cames)
-**Plataformas:** Mobile (Google Play Store via Capacitor, Paisagem) e Desktop (Mouse e Teclado)
+**Plataformas:** Mobile (Google Play Store via Capacitor, Horizontal Paisagem Forcado) e Desktop (Mouse e Teclado)
 **Teste Remoto (GitHub Pages):** https://tefpoletto-maker.github.io/sinucation/
 
 Roguelike 3D low-poly de sinuca mutante e sabotagem diegetica, unindo tensao tatica de mesa estilo *Buckshot Roulette*, *CloverPit* e *Balatro* com ambientacao noturna de boteco brasileiro (*Capote*: azulejo engordurado, porta de aco meia-aberta com transeuntes bebados, cao caramelo, gato de rua e 28 modelos 3D CC0).
 
-## Destaques da Versao v0.8
+## Destaques da Versao v0.9 (Mobile-First)
 
-* **Proporcao Realista e Moldura Esculpida:** Mesa classica `620x310` (~43 diametros de bola, raio `7.2`) com cacapas e cantoneiras recortadas na moldura de madeira e foco duplo de iluminacao quente.
-* **Mira Estilingue (Angry Birds) e Camera Orbital 45 Graus:** Clique ao redor da branca para posicionar o taco e puxe para tras para esticar o elastico 3D e disparar ao soltar. Camera aerea destravada (`WASD`, `Q/E`, botao direito, pinca de 2 dedos e chave `MIRA`/`CAM`).
-* **Identidade Visual de Mercado (HUD VS e Loja):** Cabecalho simetrico de duelo estilo *8 Ball Pool* com retratos vetoriais, suporte de bolas com brilho por dono (verde aliadas, vermelho rival, branco bola 8), regua graduada de forca com mini-taco, menu principal em Hub, colecao em 4 abas e Balcao Clandestino com trilha de progresso das 6 mesas.
-* **Truques 3D na Moldura e Giz Comico:** Os 7 truques aparecem em pe em 3D sobre a moldura da mesa (aura verde clicavel na borda frontal para o jogador; aura vermelha inspecionavel na borda traseira para o oponente) com animacao de carta ao receber ou usar, alem do cubo de giz interativo na quina frontal esquerda.
+* **Tela Horizontal Garantida no Celular:** Manifesto PWA e Capacitor travados em paisagem, botao de Tela Cheia e rotacao automatica `90deg` caso o navegador mobile abra com trava vertical.
+* **Camera Touch Livre, Caminhada 1a Pessoa e 9 Angulos:** Modo `ANDAR/CAM` com joystick analogico virtual para caminhar livremente pelo boteco (em camera orbital ou 1a pessoa no nivel dos olhos), arraste de 1 dedo fora da mesa, pinca/pan de 2 dedos e 9 atalhos de angulos (`SUL`, `TACO`, `TOPO`, `OESTE`, `NORTE`, `LESTE`, `↺45°`, `BAR`, `↻45°`).
+* **Caixa de Efeito Retratil:** Fica minimizada por padrao em um botao compacto com mini-branca ao vivo e abre o pad ampliado apenas ao clicar.
+* **Oponente Vivo e Luminarias Inteligentes:** O rival permanece presente no boteco fora da vez dele, recua para o fundo segurando seu taco, caminha ate a mesa na vez dele e desvia lateralmente quando o jogador ou a camera se aproximam. As luminarias suspensas tambem se elevam e se afastam da linha de visao em angulos altos ou proximos.
+* **Inspecao Mobile Universal:** Tocar ou segurar sobre qualquer bola, mancha na mesa, cacapa, pino, tabela especial, truque 3D, vida, moeda, taco, oponente ou mascote abre uma janela explicando detalhes e o que o elemento afeta no jogo.
+* **13 Truques de Mesa e Potencializadores de Jogada:** Inclui *Coice do Capeta* (`2.35x` potencia sobrenatural), *Branca Tripla* (multiplica a branca em 3 em leque), *Mao Boba* (mover a branca), *Passe Fantasma* (atravessa a 1a bola no caminho), *Bola Clandestina* (`+1` bola pro adversario) e *Pano e Copo Sujo* (limpar manchas e tocar no pano para colocar nova mancha).
 
 ## Como Rodar Localmente (100% Offline)
 
 1. Clique duas vezes em `jogar_local.bat` (ou rode `python -m http.server 8173 --directory www`).
 2. Acesse `http://127.0.0.1:8173` no navegador (PC ou celular na mesma rede).
 
-## Como Recompilar o Codigo TypeScript
+## Como Recompilar e Publicar
 
-* **Sem Node instalado (compilador rapido local):**
-  `python build_local.py`
-* **Com Node / Vite / Capacitor instalados:**
-  `npm install`
-  `npm run dev` ou `npm run build` e `npx cap sync android`
-
-## Estrutura Modular
-
-* `src/types.ts`: Contratos de estado, bolas, cacapas, superficies, tacos, truques e amuletos.
-* `src/data/catalog.ts`: Catalogo declarativo de 10 mutacoes de bola, 5 tacos, 7 truques, 8 amuletos, 6 mesas poligonais, 3 loadouts e 4 rivais IA.
-* `src/ui/icons.ts`: Biblioteca vetorial SVG de icones universais, retratos de personagens, esferas de mutacao, tacos, truques e amuletos.
-* `src/physics/billiards.ts`: Motor fisico 2.5D deterministico (240 Hz, CCD) com spin (*topspin*, *backspin*, *side english*, *swerve*), superficies (*cerveja*, *gelo*, *lixa*, *oleo*), pinos e cacapas mutantes.
-* `src/ai/opponentAi.ts`: IA tatica com jogadas de tabela, uso de truques e mutacao de chefe no meio da partida (oponente 3D emerge apenas no turno dele).
-* `src/render/scene3d.ts`: Renderizador Three.js com shader Bayer Dither 4x4, boteco brasileiro 3D vivo, truques 3D na moldura, giz interativo e camera orbital.
-* `src/audio/sound.ts`: Sintetizador WebAudio procedural offline.
-* `src/main.ts`: Maquina de estados do duelo por eliminacao tatica, Hub, Colecao, Balcao Clandestino e controles hibridos Touch + Mouse/Teclado.
+* **Compilar bundle local:** `python build_local.py`
+* **Publicar no GitHub (`main` e `gh-pages`):** `python gh_publish.py "mensagem"`
