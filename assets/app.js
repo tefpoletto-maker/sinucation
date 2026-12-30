@@ -25241,11 +25241,11 @@ var LOADOUTS = [
   {
     id: "esquina",
     name: "Malandro de Esquina",
-    subtitle: "Equilibrado: Taco de Boteco, Chumbo + Ouro, Mao Boba, Pano e Copo Sujo e Cigarro.",
+    subtitle: "Equilibrado: Taco de Boteco, Chumbo + Ouro, Copo Sujo, Pano de Bar, Mao Boba e Cigarro.",
     cash: 5,
     cue: "bar",
     deck: ["classic", "classic", "classic", "lead", "gold"],
-    items: ["mao_boba", "pano_mancha", "cigarette"]
+    items: ["copo_sujo", "pano_bar", "mao_boba", "cigarette"]
   },
   {
     id: "quebrador",
@@ -25556,14 +25556,23 @@ var SABOTAGES = {
     icon: "+1B",
     desc: "Joga mais uma bola vermelha na mesa para o adversario ter que encacapar."
   },
-  pano_mancha: {
-    id: "pano_mancha",
-    name: "Pano e Copo Sujo",
+  copo_sujo: {
+    id: "copo_sujo",
+    name: "Copo Sujo",
     target: "match",
-    price: 4,
+    price: 3,
     color: "#eab308",
+    icon: "COP",
+    desc: "Toque no pano para virar o copo e espalhar uma mancha aleatoria (Cerveja, Oleo, Gelo ou Lixa)!"
+  },
+  pano_bar: {
+    id: "pano_bar",
+    name: "Pano de Bar",
+    target: "match",
+    price: 3,
+    color: "#e2e8f0",
     icon: "PAN",
-    desc: "Limpa manchas da mesa e permite tocar no pano para colocar uma nova mancha (Cerveja, Oleo ou Gelo)."
+    desc: "Passa o pano no feltro e limpa todas as manchas da mesa na hora."
   }
 };
 var RELICS = {
@@ -27353,6 +27362,16 @@ function chooseEnemyTurn(state) {
       useItem = "smoke";
     } else if (enemyItems.includes("saw") && state.sawActiveTurns === 0 && state.enemyLives >= 2) {
       useItem = "saw";
+    } else if (enemyItems.includes("bola_extra_rival") && playerBalls.length <= 3) {
+      useItem = "bola_extra_rival";
+    } else if (enemyItems.includes("copo_sujo") && surfaces.length < 4) {
+      useItem = "copo_sujo";
+    } else if (enemyItems.includes("pano_bar") && surfaces.some((s) => s.kind === "beer" || s.kind === "oil")) {
+      useItem = "pano_bar";
+    } else if (enemyItems.includes("super_potencia") && !state.enemyMods.superPower) {
+      useItem = "super_potencia";
+    } else if (enemyItems.includes("magnet_pulse") && state.enemyMods.magnetPull === 0) {
+      useItem = "magnet_pulse";
     } else if (enemyItems.includes("cachaca") && !state.enemyMods.drankThisTurn) {
       useItem = "cachaca";
     }
@@ -32948,25 +32967,52 @@ var Scene3DRenderer = class {
       );
       redBall.position.y = 16.5;
       g.add(stand, redBall);
-    } else if (id === "pano_mancha") {
+    } else if (id === "copo_sujo") {
       const glass = new Mesh(
-        new CylinderGeometry(4.2, 3.5, 11.5, 8),
-        new MeshLambertMaterial({ color: 14251782 })
+        new CylinderGeometry(4.4, 3.4, 12.2, 8),
+        new MeshLambertMaterial({
+          color: 14251782,
+          transparent: true,
+          opacity: 0.88
+        })
       );
-      glass.position.set(1.2, 12.2, 0);
-      glass.rotation.z = -0.22;
+      glass.position.set(0, 12.5, 0);
+      glass.rotation.z = -0.26;
       const foam = new Mesh(
-        new CylinderGeometry(4.4, 4.2, 2.8, 8),
+        new CylinderGeometry(4.6, 4.3, 2.6, 8),
         new MeshBasicMaterial({ color: 16708551 })
       );
-      foam.position.set(2.4, 17.8, 0);
-      foam.rotation.z = -0.22;
-      const rag = new Mesh(
-        new BoxGeometry(9.5, 2.2, 7.5),
+      foam.position.set(1.5, 18.2, 0);
+      foam.rotation.z = -0.26;
+      const drop = new Mesh(
+        new IcosahedronGeometry(1.9, 0),
+        new MeshBasicMaterial({ color: 12616956 })
+      );
+      drop.position.set(4.5, 14.5, 1.2);
+      g.add(glass, foam, drop);
+    } else if (id === "pano_bar") {
+      const clothBase = new Mesh(
+        new BoxGeometry(11.5, 3.2, 8.8),
+        new MeshLambertMaterial({ color: 16317180 })
+      );
+      clothBase.position.set(0, 8.2, 0);
+      const stripe1 = new Mesh(
+        new BoxGeometry(11.7, 0.9, 1.6),
+        new MeshBasicMaterial({ color: 2450411 })
+      );
+      stripe1.position.set(0, 9.6, -2.1);
+      const stripe2 = new Mesh(
+        new BoxGeometry(11.7, 0.9, 1.6),
+        new MeshBasicMaterial({ color: 2450411 })
+      );
+      stripe2.position.set(0, 9.6, 2.1);
+      const foldTop = new Mesh(
+        new BoxGeometry(8.5, 2.6, 6.8),
         new MeshLambertMaterial({ color: 14870768 })
       );
-      rag.position.set(-2.2, 7.4, 2);
-      g.add(rag, glass, foam);
+      foldTop.position.set(-0.6, 11, 0.4);
+      foldTop.rotation.y = 0.28;
+      g.add(clothBase, stripe1, stripe2, foldTop);
     } else {
       const arch = new Mesh(
         new TorusGeometry(6.6, 2.3, 6, 12, Math.PI),
@@ -33100,37 +33146,587 @@ var Scene3DRenderer = class {
     syncSide(playerItems, this.playerTrickEntries, this.playerTrickSlots, true);
     syncSide(enemyItems, this.enemyTrickEntries, this.enemyTrickSlots, false);
   }
-  triggerTrickUse3D(actor, slotIdx, itemId) {
+  triggerTrickUse3D(actor, slotIdx, itemId, ctx = {}) {
     const isPlayer = actor === "player";
     const slots = isPlayer ? this.playerTrickSlots : this.enemyTrickSlots;
     const startPos = (slots[slotIdx] ?? new Vector3(isPlayer ? 90 : -110, 12.3, isPlayer ? 171 : -171)).clone();
     const auraColorStr = isPlayer ? "#22c55e" : "#ef4444";
-    this.spawnBurst(startPos.x, startPos.z, auraColorStr, 18);
+    this.spawnBurst(startPos.x, startPos.z, auraColorStr, 16);
     const burstRoot = new Group();
-    burstRoot.position.copy(startPos);
-    const model = this.createTrickModelGeometry(itemId);
-    burstRoot.add(model);
-    const halo = new Mesh(
-      new CylinderGeometry(10, 12, 28, 10, 1, true),
-      new MeshBasicMaterial({
-        color: isPlayer ? 2278750 : 15680580,
-        side: DoubleSide,
-        transparent: true,
-        opacity: 0.45,
-        blending: AdditiveBlending,
-        depthWrite: false
-      })
-    );
-    halo.position.y = 13;
-    burstRoot.add(halo);
+    const prop = this.createTrickModelGeometry(itemId);
+    burstRoot.add(prop);
+    const auxMeshes = [];
+    const makeRing = (hex, innerR = 8, outerR = 12) => {
+      const m = new Mesh(
+        new RingGeometry(innerR, outerR, 20),
+        new MeshBasicMaterial({
+          color: hex,
+          side: DoubleSide,
+          transparent: true,
+          opacity: 0.85,
+          blending: AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      m.rotation.x = -Math.PI / 2;
+      burstRoot.add(m);
+      auxMeshes.push(m);
+      return m;
+    };
+    const cueX = ctx.cueX ?? -160;
+    const cueY = ctx.cueY ?? 0;
+    let goal = new Vector3(0, 44, 0);
+    let maxLife = 1.25;
+    if (itemId === "cigarette") {
+      goal.set(isPlayer ? -195 : 195, 36, isPlayer ? 156 : -156);
+      maxLife = 1.3;
+      for (let i = 0; i < 4; i++) {
+        const puff = new Mesh(
+          new IcosahedronGeometry(5 + i * 1.6, 1),
+          new MeshBasicMaterial({
+            color: i === 0 ? 4906624 : 14078929,
+            transparent: true,
+            opacity: 0.65
+          })
+        );
+        burstRoot.add(puff);
+        auxMeshes.push(puff);
+      }
+    } else if (itemId === "cachaca") {
+      goal.set(cueX, 46, cueY + (isPlayer ? 42 : -42));
+      maxLife = 1.25;
+      const stream = new Mesh(
+        new CylinderGeometry(1.6, 3.2, 34, 7),
+        new MeshBasicMaterial({
+          color: 16096779,
+          transparent: true,
+          opacity: 0.82
+        })
+      );
+      burstRoot.add(stream);
+      auxMeshes.push(stream);
+      makeRing(16096779, 9, 14);
+    } else if (itemId === "bad_chalk") {
+      goal.set(cueX, 22, cueY);
+      maxLife = 1.22;
+      makeRing(11032055, 8, 13);
+    } else if (itemId === "padlock") {
+      goal.set(ctx.targetX ?? 0, 14, ctx.targetY ?? -159);
+      maxLife = 1.22;
+      makeRing(9741240, 10, 16);
+    } else if (itemId === "smoke") {
+      goal.set(0, 11, 0);
+      maxLife = 1.38;
+      for (let i = 0; i < 6; i++) {
+        const cloud = new Mesh(
+          new IcosahedronGeometry(16 + i % 3 * 6, 1),
+          new MeshLambertMaterial({
+            color: i % 2 === 0 ? 4937059 : 7041664,
+            transparent: true,
+            opacity: 0.72
+          })
+        );
+        burstRoot.add(cloud);
+        auxMeshes.push(cloud);
+      }
+    } else if (itemId === "saw") {
+      goal.set(0, 22, 0);
+      maxLife = 1.35;
+      makeRing(15680580, 14, 21);
+    } else if (itemId === "magnet_pulse") {
+      goal.set(0, 52, 0);
+      maxLife = 1.3;
+      makeRing(2282478, 12, 17);
+      makeRing(3718648, 18, 23);
+    } else if (itemId === "super_potencia") {
+      goal.set(cueX, 20, cueY);
+      maxLife = 1.28;
+      const pillar = new Mesh(
+        new CylinderGeometry(9, 15, 76, 10, 1, true),
+        new MeshBasicMaterial({
+          color: 16729344,
+          side: DoubleSide,
+          transparent: true,
+          opacity: 0.72,
+          blending: AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      burstRoot.add(pillar);
+      auxMeshes.push(pillar);
+      makeRing(16638023, 9, 15);
+      makeRing(16729344, 15, 22);
+    } else if (itemId === "clone_branca") {
+      goal.set(cueX, 14, cueY);
+      maxLife = 1.25;
+      for (let i = 0; i < 3; i++) {
+        const orb = new Mesh(
+          new IcosahedronGeometry(BASE_BALL_RADIUS * 0.95, 1),
+          new MeshBasicMaterial({
+            color: i === 1 ? 16777215 : 6809849,
+            transparent: true,
+            opacity: 0.9
+          })
+        );
+        burstRoot.add(orb);
+        auxMeshes.push(orb);
+      }
+      makeRing(3718648, 8, 13);
+    } else if (itemId === "mao_boba") {
+      goal.set(cueX, 26, cueY);
+      maxLife = 1.2;
+      const beam = new Mesh(
+        new CylinderGeometry(7, 13, 36, 10, 1, true),
+        new MeshBasicMaterial({
+          color: 2282478,
+          side: DoubleSide,
+          transparent: true,
+          opacity: 0.55,
+          blending: AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      burstRoot.add(beam);
+      auxMeshes.push(beam);
+      makeRing(2282478, 10, 15);
+    } else if (itemId === "passe_fantasma") {
+      goal.set(cueX, 18, cueY);
+      maxLife = 1.28;
+      const spear = new Mesh(
+        new ConeGeometry(7.5, 130, 8),
+        new MeshBasicMaterial({
+          color: 7268279,
+          transparent: true,
+          opacity: 0.65,
+          blending: AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      burstRoot.add(spear);
+      auxMeshes.push(spear);
+      makeRing(7268279, 9, 14);
+    } else if (itemId === "bola_extra_rival") {
+      goal.set(ctx.targetX ?? 45, 10, ctx.targetY ?? 0);
+      maxLife = 1.22;
+      makeRing(isPlayer ? 15680580 : 2278750, 9, 15);
+    } else if (itemId === "copo_sujo") {
+      goal.set(ctx.targetX ?? 0, 48, ctx.targetY ?? 0);
+      maxLife = 1.32;
+      const colHex = ctx.stainColorHex ?? 14251782;
+      const pour = new Mesh(
+        new CylinderGeometry(2.2, 6.2, 48, 8),
+        new MeshBasicMaterial({
+          color: colHex,
+          transparent: true,
+          opacity: 0.85
+        })
+      );
+      burstRoot.add(pour);
+      auxMeshes.push(pour);
+      makeRing(colHex, 10, 17);
+    } else if (itemId === "pano_bar") {
+      const firstSpot = ctx.wipedSpots?.[0] ?? [0, 0];
+      goal.set(firstSpot[0], 3.5, firstSpot[1]);
+      maxLife = 1.38;
+      makeRing(14870768, 10, 16);
+    }
     this.tricksGroup.add(burstRoot);
     this.trickBurstAnims.push({
+      itemId,
+      actor,
       root: burstRoot,
+      prop,
+      auxMeshes,
       start: startPos,
-      goal: new Vector3(startPos.x * 0.35, 62, startPos.z * 0.25),
+      goal,
+      ctx,
+      impactDone: false,
+      sparkAccum: 0,
       life: 0,
-      maxLife: 0.82
+      maxLife
     });
+  }
+  updateItemUseAnim(b, dt) {
+    const t = Math.min(1, b.life / b.maxLife);
+    const fadeOut = t > 0.78 ? Math.max(0.05, 1 - (t - 0.78) / 0.22) : 1;
+    b.sparkAccum += dt;
+    b.root.position.set(0, 0, 0);
+    b.root.rotation.set(0, 0, 0);
+    b.root.scale.setScalar(1);
+    const cx = b.ctx.cueX ?? -160;
+    const cy = b.ctx.cueY ?? 0;
+    switch (b.itemId) {
+      case "cigarette": {
+        const fly = Math.min(1, t / 0.34);
+        const ease = 1 - Math.pow(1 - fly, 2);
+        b.prop.position.lerpVectors(b.start, b.goal, ease);
+        b.prop.position.y += Math.sin(fly * Math.PI) * 26 + Math.sin(t * 10) * 2;
+        b.prop.rotation.set(0.35, t * 3.2, -0.45);
+        b.prop.scale.setScalar(1.85 * fadeOut);
+        for (let i = 0; i < b.auxMeshes.length; i++) {
+          const puff = b.auxMeshes[i];
+          const pt = (t * 1.6 + i * 0.23) % 1;
+          puff.visible = t > 0.25;
+          puff.position.set(
+            b.goal.x + Math.sin(pt * 8 + i) * (8 + pt * 12),
+            b.goal.y + 10 + pt * 46,
+            b.goal.z + Math.cos(pt * 7 + i) * 8
+          );
+          puff.scale.setScalar((0.5 + pt * 1.3) * fadeOut);
+          puff.material.opacity = (1 - pt) * 0.65 * fadeOut;
+        }
+        if (!b.impactDone && t >= 0.4) {
+          b.impactDone = true;
+          this.spawnBurst(b.goal.x, b.goal.z, "#4ade80", 18);
+        }
+        break;
+      }
+      case "cachaca": {
+        const fly = Math.min(1, t / 0.32);
+        b.prop.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - fly, 2));
+        const tip = t < 0.32 ? 0 : Math.min(1, (t - 0.32) / 0.36);
+        b.prop.rotation.set(0, 0.2, -tip * 2.25);
+        b.prop.scale.setScalar(2.05 * fadeOut);
+        const stream = b.auxMeshes[0];
+        const ring = b.auxMeshes[1];
+        if (stream) {
+          stream.visible = t >= 0.34 && t <= 0.84;
+          stream.position.set(cx, 22, cy);
+          stream.scale.set(1, 1, 1);
+          stream.material.opacity = 0.82 * fadeOut;
+        }
+        if (ring) {
+          ring.visible = t >= 0.38;
+          const rt = Math.max(0, (t - 0.38) / 0.62);
+          ring.position.set(cx, 1.5, cy);
+          ring.scale.setScalar(0.5 + rt * 3.4);
+          ring.material.opacity = (1 - rt) * 0.9;
+        }
+        if (t > 0.36 && t < 0.8 && b.sparkAccum > 0.08) {
+          b.sparkAccum = 0;
+          this.spawnBurst(cx, cy, "#f59e0b", 5);
+        }
+        break;
+      }
+      case "bad_chalk": {
+        const fly = Math.min(1, t / 0.3);
+        b.prop.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - fly, 2));
+        if (t >= 0.3) {
+          b.prop.position.x = cx + Math.cos(t * 36) * 8;
+          b.prop.position.z = cy + Math.sin(t * 36) * 8;
+          b.prop.position.y = 16 + Math.abs(Math.sin(t * 28)) * 7;
+        }
+        b.prop.rotation.set(Math.sin(t * 30) * 0.5, t * 32, Math.cos(t * 26) * 0.5);
+        b.prop.scale.setScalar(2.15 * fadeOut);
+        const ring = b.auxMeshes[0];
+        if (ring) {
+          ring.visible = t >= 0.3;
+          ring.position.set(cx, 1.6, cy);
+          ring.scale.setScalar(0.8 + Math.sin(t * 22) * 0.35 + (t - 0.3) * 2.4);
+          ring.material.opacity = 0.8 * fadeOut;
+        }
+        if (t > 0.32 && b.sparkAccum > 0.07) {
+          b.sparkAccum = 0;
+          this.spawnBurst(cx, cy, "#a855f7", 5);
+        }
+        break;
+      }
+      case "padlock": {
+        const slamT = Math.min(1, t / 0.56);
+        b.prop.position.lerpVectors(b.start, b.goal, slamT);
+        b.prop.position.y += Math.sin(slamT * Math.PI) * 95;
+        if (t > 0.56) {
+          const settle = (t - 0.56) / 0.44;
+          b.prop.position.copy(b.goal);
+          b.prop.position.y += Math.abs(Math.sin(settle * Math.PI * 2)) * (1 - settle) * 14;
+        }
+        b.prop.rotation.set(0, (1 - slamT) * 4.5, 0);
+        b.prop.scale.setScalar(2.25 * fadeOut);
+        const ring = b.auxMeshes[0];
+        if (ring) {
+          ring.visible = t >= 0.55;
+          const rt = Math.max(0, (t - 0.55) / 0.45);
+          ring.position.set(b.goal.x, 2, b.goal.z);
+          ring.scale.setScalar(0.6 + rt * 3.6);
+          ring.material.opacity = (1 - rt) * 0.95;
+        }
+        if (!b.impactDone && t >= 0.56) {
+          b.impactDone = true;
+          this.addShake(4.2, false);
+          this.spawnBurst(b.goal.x, b.goal.z, "#cbd5e1", 20);
+        }
+        break;
+      }
+      case "smoke": {
+        const toss = Math.min(1, t / 0.42);
+        b.prop.position.lerpVectors(b.start, b.goal, toss);
+        b.prop.position.y += Math.sin(toss * Math.PI) * 65;
+        b.prop.rotation.set(toss * 10, t * 14, toss * 6);
+        b.prop.scale.setScalar(1.85 * fadeOut);
+        for (let i = 0; i < b.auxMeshes.length; i++) {
+          const cl = b.auxMeshes[i];
+          cl.visible = t >= 0.38;
+          const ct = Math.max(0, (t - 0.38) / 0.62);
+          const ang = i / b.auxMeshes.length * Math.PI * 2 + ct * 0.9;
+          const rad = ct * (75 + i % 2 * 45);
+          cl.position.set(
+            Math.cos(ang) * rad,
+            14 + ct * 22 + i % 3 * 6,
+            Math.sin(ang) * rad * 0.65
+          );
+          cl.scale.setScalar((0.35 + ct * 2.1) * fadeOut);
+          cl.material.opacity = (1 - ct * 0.65) * 0.75 * fadeOut;
+        }
+        if (!b.impactDone && t >= 0.42) {
+          b.impactDone = true;
+          this.spawnBurst(0, 0, "#9ca3af", 22);
+        }
+        break;
+      }
+      case "saw": {
+        const sweep = -225 + t * 450;
+        b.prop.position.set(sweep, 22 + Math.sin(t * 18) * 3, 0);
+        b.prop.rotation.set(0, Math.PI / 2, -t * 42);
+        b.prop.scale.setScalar(2.65 * fadeOut);
+        const ring = b.auxMeshes[0];
+        if (ring) {
+          ring.position.set(sweep, 1.5, 0);
+          ring.scale.setScalar(1.3 + Math.sin(t * 25) * 0.3);
+          ring.material.opacity = 0.85 * fadeOut;
+        }
+        if (b.sparkAccum > 0.045) {
+          b.sparkAccum = 0;
+          this.spawnBurst(sweep, (Math.random() - 0.5) * 24, "#ef4444", 6);
+        }
+        break;
+      }
+      case "magnet_pulse": {
+        const fly = Math.min(1, t / 0.28);
+        b.prop.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - fly, 2));
+        b.prop.position.y += Math.sin(t * 12) * 5;
+        b.prop.rotation.set(0.25, t * 11, 0);
+        b.prop.scale.setScalar(2.3 * fadeOut);
+        for (let i = 0; i < b.auxMeshes.length; i++) {
+          const ring = b.auxMeshes[i];
+          const phase = (t * 1.8 + i * 0.48) % 1;
+          ring.position.set(0, 1.8, 0);
+          ring.scale.setScalar(0.6 + phase * 11.5);
+          ring.material.opacity = (1 - phase) * 0.8 * fadeOut;
+        }
+        break;
+      }
+      case "super_potencia": {
+        const slam = Math.min(1, t / 0.45);
+        b.prop.position.lerpVectors(
+          b.start,
+          new Vector3(cx, 62, cy),
+          Math.min(1, t / 0.26)
+        );
+        if (t >= 0.26) {
+          const drop = Math.min(1, (t - 0.26) / 0.2);
+          b.prop.position.set(cx, MathUtils.lerp(68, 18, drop * drop), cy);
+        }
+        b.prop.rotation.set(0, t * 18, 0);
+        b.prop.scale.setScalar((1.7 + slam * 0.7) * fadeOut);
+        const pillar = b.auxMeshes[0];
+        if (pillar) {
+          pillar.visible = t >= 0.42;
+          const pt = Math.max(0, (t - 0.42) / 0.58);
+          pillar.position.set(cx, 38, cy);
+          pillar.scale.set(0.7 + pt * 1.8, 1 + pt * 0.6, 0.7 + pt * 1.8);
+          pillar.material.opacity = (1 - pt) * 0.82;
+        }
+        for (let r = 1; r <= 2; r++) {
+          const ring = b.auxMeshes[r];
+          if (ring) {
+            ring.visible = t >= 0.42;
+            const rt = Math.max(0, (t - 0.42) / 0.58);
+            ring.position.set(cx, 1.6, cy);
+            ring.scale.setScalar(0.5 + rt * (r === 1 ? 3.8 : 6.2));
+            ring.material.opacity = (1 - rt) * 0.92;
+          }
+        }
+        if (!b.impactDone && t >= 0.44) {
+          b.impactDone = true;
+          this.addShake(6.5, true);
+          this.spawnBurst(cx, cy, "#fde047", 22);
+        }
+        break;
+      }
+      case "clone_branca": {
+        b.prop.visible = t < 0.35;
+        b.prop.position.lerpVectors(b.start, b.goal, Math.min(1, t / 0.32));
+        b.prop.scale.setScalar(1.7);
+        const baseAng = b.ctx.aimAngle ?? 0;
+        for (let i = 0; i < 3; i++) {
+          const orb = b.auxMeshes[i];
+          if (!orb) continue;
+          orb.visible = t >= 0.25;
+          if (t < 0.62) {
+            const spinT = (t - 0.25) / 0.37;
+            const ang = spinT * Math.PI * 4 + i * Math.PI * 2 / 3;
+            const rad = (1 - spinT * 0.6) * 28;
+            orb.position.set(cx + Math.cos(ang) * rad, 11, cy + Math.sin(ang) * rad);
+          } else {
+            const fanT = (t - 0.62) / 0.38;
+            const fanAng = baseAng + (i - 1) * 0.28;
+            const dist = fanT * 46;
+            orb.position.set(cx + Math.cos(fanAng) * dist, 9, cy + Math.sin(fanAng) * dist);
+          }
+          orb.scale.setScalar(fadeOut);
+        }
+        const ring = b.auxMeshes[3];
+        if (ring) {
+          ring.position.set(cx, 1.5, cy);
+          ring.scale.setScalar(0.7 + t * 3.5);
+          ring.material.opacity = (1 - t) * 0.9;
+        }
+        break;
+      }
+      case "mao_boba": {
+        const fly = Math.min(1, t / 0.3);
+        b.prop.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - fly, 2));
+        if (t >= 0.3) {
+          const wig = (t - 0.3) * 14;
+          b.prop.position.x = cx + Math.sin(wig) * 18;
+          b.prop.position.z = cy + Math.sin(wig * 2) * 9;
+          b.prop.position.y = 26 + Math.cos(wig) * 4;
+        }
+        b.prop.rotation.y = t * 8;
+        b.prop.scale.setScalar(2 * fadeOut);
+        const beam = b.auxMeshes[0];
+        const ring = b.auxMeshes[1];
+        if (beam) {
+          beam.position.set(b.prop.position.x, 15, b.prop.position.z);
+          beam.material.opacity = 0.55 * fadeOut;
+        }
+        if (ring) {
+          ring.position.set(b.prop.position.x, 1.4, b.prop.position.z);
+          ring.scale.setScalar(1.1 + Math.sin(t * 20) * 0.25);
+          ring.material.opacity = 0.85 * fadeOut;
+        }
+        break;
+      }
+      case "passe_fantasma": {
+        const fly = Math.min(1, t / 0.28);
+        b.prop.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - fly, 2));
+        b.prop.rotation.set(0, t * 20, 0);
+        b.prop.scale.setScalar(2.15 * fadeOut);
+        const ang = b.ctx.aimAngle ?? 0;
+        const spear = b.auxMeshes[0];
+        const ring = b.auxMeshes[1];
+        if (spear) {
+          spear.visible = t >= 0.28;
+          const st = Math.max(0, (t - 0.28) / 0.72);
+          const dist = 35 + st * 145;
+          spear.position.set(cx + Math.cos(ang) * dist, 10, cy + Math.sin(ang) * dist);
+          spear.rotation.set(0, -ang, -Math.PI / 2);
+          spear.material.opacity = (1 - st * 0.7) * 0.75 * fadeOut;
+        }
+        if (ring) {
+          ring.position.set(cx, 1.6, cy);
+          ring.scale.setScalar(0.8 + t * 2.8);
+          ring.material.opacity = (1 - t) * 0.9;
+        }
+        break;
+      }
+      case "bola_extra_rival": {
+        const dropT = Math.min(1, t / 0.52);
+        const gx = b.goal.x;
+        const gz = b.goal.z;
+        if (t <= 0.52) {
+          b.prop.position.set(
+            MathUtils.lerp(b.start.x, gx, dropT),
+            MathUtils.lerp(185, 10, dropT * dropT),
+            MathUtils.lerp(b.start.z, gz, dropT)
+          );
+        } else {
+          const bnc = (t - 0.52) / 0.48;
+          b.prop.position.set(
+            gx,
+            10 + Math.abs(Math.sin(bnc * Math.PI * 2)) * (1 - bnc) * 24,
+            gz
+          );
+        }
+        b.prop.rotation.set(t * 10, t * 14, 0);
+        b.prop.scale.setScalar(1.95 * fadeOut);
+        const ring = b.auxMeshes[0];
+        if (ring) {
+          ring.visible = t >= 0.5;
+          const rt = Math.max(0, (t - 0.5) / 0.5);
+          ring.position.set(gx, 1.8, gz);
+          ring.scale.setScalar(0.6 + rt * 4);
+          ring.material.opacity = (1 - rt) * 0.95;
+        }
+        if (!b.impactDone && t >= 0.52) {
+          b.impactDone = true;
+          this.addShake(5, false);
+        }
+        break;
+      }
+      case "copo_sujo": {
+        const gx = b.goal.x;
+        const gz = b.goal.z;
+        const fly = Math.min(1, t / 0.32);
+        b.prop.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - fly, 2));
+        const tilt = t < 0.3 ? 0 : Math.min(1, (t - 0.3) / 0.32);
+        b.prop.rotation.set(0, t * 2.2, -0.26 - tilt * 2.25);
+        b.prop.scale.setScalar(2.25 * fadeOut);
+        const pour = b.auxMeshes[0];
+        const ring = b.auxMeshes[1];
+        if (pour) {
+          pour.visible = t >= 0.34 && t <= 0.86;
+          pour.position.set(gx, 24, gz);
+          const pulseW = 0.85 + Math.sin(t * 35) * 0.22;
+          pour.scale.set(pulseW, 1, pulseW);
+          pour.material.opacity = 0.84 * fadeOut;
+        }
+        if (ring) {
+          ring.visible = t >= 0.4;
+          const rt = Math.max(0, (t - 0.4) / 0.6);
+          ring.position.set(gx, 1.4, gz);
+          ring.scale.setScalar(0.4 + rt * 4.4);
+          ring.material.opacity = (1 - rt) * 0.9;
+        }
+        if (t > 0.38 && t < 0.84 && b.sparkAccum > 0.07) {
+          b.sparkAccum = 0;
+          const hexStr = `#${(b.ctx.stainColorHex ?? 14251782).toString(16).padStart(6, "0")}`;
+          this.spawnBurst(gx, gz, hexStr, 6);
+        }
+        break;
+      }
+      case "pano_bar": {
+        const spots = b.ctx.wipedSpots && b.ctx.wipedSpots.length > 0 ? b.ctx.wipedSpots : [[0, 0]];
+        const segCount = spots.length;
+        const scaled = t * segCount;
+        const idx = Math.min(segCount - 1, Math.floor(scaled));
+        const localT = scaled - idx;
+        const [sx, sz] = spots[idx];
+        const prevX = idx === 0 ? b.start.x : spots[idx - 1][0];
+        const prevZ = idx === 0 ? b.start.z : spots[idx - 1][1];
+        const travel = Math.min(1, localT / 0.35);
+        const baseX = MathUtils.lerp(prevX, sx, travel);
+        const baseZ = MathUtils.lerp(prevZ, sz, travel);
+        const scrubAng = t * 38;
+        const scrubR = localT > 0.3 ? 18 : 5;
+        const rx = baseX + Math.cos(scrubAng) * scrubR;
+        const rz = baseZ + Math.sin(scrubAng * 1.4) * scrubR * 0.7;
+        b.prop.position.set(rx, 2.2, rz);
+        b.prop.rotation.set(0, scrubAng * 0.35, 0);
+        b.prop.scale.set(2.8 * fadeOut, 1.2 * fadeOut, 2.8 * fadeOut);
+        const ring = b.auxMeshes[0];
+        if (ring) {
+          ring.position.set(rx, 1.3, rz);
+          ring.scale.setScalar((1.1 + Math.sin(t * 26) * 0.3) * fadeOut);
+          ring.material.opacity = 0.7 * fadeOut;
+        }
+        if (b.sparkAccum > 0.055) {
+          b.sparkAccum = 0;
+          this.spawnBurst(rx, rz, "#f8fafc", 5);
+        }
+        break;
+      }
+    }
   }
   findTrickPropAtScreen(clientX, clientY) {
     const loc = this.clientToLocal(clientX, clientY);
@@ -33166,13 +33762,21 @@ var Scene3DRenderer = class {
     const ctx = cv.getContext("2d");
     ctx.clearRect(0, 0, 128, 128);
     const isBlood = sz.label.toUpperCase().includes("SANGUE");
-    const fillCol = isBlood ? "rgba(153, 27, 27, 0.72)" : sz.kind === "beer" ? "rgba(217, 119, 6, 0.56)" : sz.kind === "ice" ? "rgba(103, 232, 249, 0.52)" : sz.kind === "sandpaper" ? "rgba(120, 53, 15, 0.76)" : "rgba(30, 27, 75, 0.68)";
-    const rimCol = isBlood ? "#fca5a5" : sz.kind === "beer" ? "#fde68a" : sz.kind === "ice" ? "#cffafe" : sz.kind === "sandpaper" ? "#fdba74" : "#a5b4fc";
+    const fillCol = isBlood ? "rgba(153, 22, 22, 0.82)" : sz.kind === "beer" ? "rgba(234, 154, 14, 0.70)" : sz.kind === "ice" ? "rgba(56, 224, 248, 0.60)" : sz.kind === "sandpaper" ? "rgba(165, 68, 22, 0.84)" : "rgba(22, 18, 46, 0.88)";
+    const rimCol = isBlood ? "#f87171" : sz.kind === "beer" ? "#fef08a" : sz.kind === "ice" ? "#ecfeff" : sz.kind === "sandpaper" ? "#fdba74" : "#c084fc";
     ctx.fillStyle = fillCol;
     ctx.beginPath();
-    for (let i = 0; i <= 24; i++) {
-      const a = i / 24 * Math.PI * 2;
-      const wob = sz.kind === "sandpaper" ? 52 : 48 + Math.sin(a * 3 + sz.x * 0.1) * 5 + Math.cos(a * 5 + sz.y * 0.1) * 3.5;
+    const steps = sz.kind === "ice" ? 14 : 28;
+    for (let i = 0; i <= steps; i++) {
+      const a = i / steps * Math.PI * 2;
+      let wob = 50;
+      if (sz.kind === "sandpaper") {
+        wob = 53 + (i % 2 === 0 ? 1.5 : -1.5);
+      } else if (sz.kind === "ice") {
+        wob = 47 + i * 7 % 3 * 4.5;
+      } else {
+        wob = 48 + Math.sin(a * 3 + sz.x * 0.08) * 6.5 + Math.cos(a * 5 + sz.y * 0.08) * 4.2;
+      }
       const px2 = 64 + Math.cos(a) * wob;
       const py2 = 64 + Math.sin(a) * wob;
       if (i === 0) ctx.moveTo(px2, py2);
@@ -33181,24 +33785,68 @@ var Scene3DRenderer = class {
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = rimCol;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash(sz.kind === "sandpaper" ? [6, 4] : []);
+    ctx.lineWidth = sz.kind === "sandpaper" ? 3 : 2.4;
+    ctx.setLineDash(sz.kind === "sandpaper" ? [7, 4] : []);
     ctx.stroke();
-    if (sz.kind === "sandpaper") {
-      ctx.fillStyle = "rgba(255, 220, 170, 0.25)";
-      for (let g = 0; g < 90; g++) {
-        const ang = Math.random() * Math.PI * 2;
-        const rad = Math.random() * 44;
-        ctx.fillRect(64 + Math.cos(ang) * rad, 64 + Math.sin(ang) * rad, 2, 2);
+    ctx.setLineDash([]);
+    if (isBlood) {
+      ctx.fillStyle = "rgba(80, 8, 8, 0.55)";
+      ctx.beginPath();
+      ctx.arc(60, 66, 24, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (sz.kind === "beer") {
+      ctx.strokeStyle = "rgba(254, 249, 195, 0.52)";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(58, 56, 28, -2.3, -0.6);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255, 251, 235, 0.78)";
+      for (let b = 0; b < 18; b++) {
+        const ba = b / 18 * Math.PI * 2 + 0.3;
+        const br = 36 + b % 3 * 4;
+        ctx.beginPath();
+        ctx.arc(64 + Math.cos(ba) * br, 64 + Math.sin(ba) * br, 1.8 + b % 2, 0, Math.PI * 2);
+        ctx.fill();
       }
+    } else if (sz.kind === "ice") {
+      ctx.fillStyle = "rgba(236, 254, 255, 0.28)";
+      ctx.beginPath();
+      ctx.arc(56, 54, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(34, 48);
+      ctx.lineTo(62, 63);
+      ctx.lineTo(92, 46);
+      ctx.moveTo(62, 63);
+      ctx.lineTo(74, 94);
+      ctx.moveTo(48, 84);
+      ctx.lineTo(62, 63);
+      ctx.stroke();
+    } else if (sz.kind === "sandpaper") {
+      for (let g = 0; g < 130; g++) {
+        const ang = g * 2.39996 % (Math.PI * 2);
+        const rad = Math.sqrt(g / 130) * 45;
+        ctx.fillStyle = g % 3 === 0 ? "rgba(45, 18, 6, 0.55)" : "rgba(255, 224, 178, 0.42)";
+        ctx.fillRect(64 + Math.cos(ang) * rad, 64 + Math.sin(ang) * rad, 2.3, 2.3);
+      }
+    } else if (sz.kind === "oil") {
+      ctx.strokeStyle = "rgba(192, 132, 252, 0.55)";
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.arc(62, 62, 24, 0.2, 2.5);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.45)";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(66, 65, 15, 2.6, 5.4);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(233, 213, 255, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(50, 48, 10, 4, -0.5, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.fillStyle = "rgba(10, 12, 11, 0.68)";
-    ctx.fillRect(16, 51, 96, 26);
-    ctx.fillStyle = rimCol;
-    ctx.font = "bold 14px monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(sz.label.toUpperCase().slice(0, 9), 64, 64);
     const tex = new CanvasTexture(cv);
     tex.colorSpace = SRGBColorSpace;
     tex.magFilter = NearestFilter;
@@ -33916,15 +34564,11 @@ var Scene3DRenderer = class {
     for (let i = this.trickBurstAnims.length - 1; i >= 0; i--) {
       const b = this.trickBurstAnims[i];
       b.life += dt;
-      const t = Math.min(1, b.life / b.maxLife);
-      if (t >= 1) {
+      if (b.life >= b.maxLife) {
         this.disposeTrickRoot(b.root);
         this.trickBurstAnims.splice(i, 1);
       } else {
-        b.root.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - t, 2));
-        b.root.rotation.y += dt * 11.5;
-        const sc = t < 0.65 ? 1 + t * 0.75 : Math.max(0.1, (1 - t) / 0.35) * 1.48;
-        b.root.scale.setScalar(sc);
+        this.updateItemUseAnim(b, dt);
       }
     }
     this.syncBalls(state.balls);
@@ -34528,11 +35172,23 @@ function trickSvg(id, size = 34) {
       <path d="M28 7V13M25 10H31" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>
     </svg>`;
   }
-  if (id === "pano_mancha") {
+  if (id === "copo_sujo") {
     return `<svg ${s}>
-      <ellipse cx="20" cy="26" rx="12" ry="6.5" fill="#d97706" stroke="#fde047" stroke-width="1.5"/>
-      <path d="M8 14L19 7L28 13L17 20Z" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
-      <circle cx="28" cy="22" r="2.5" fill="#f59e0b"/>
+      <g transform="rotate(38 17 15)">
+        <polygon points="10,6 22,6 20,24 12,24" fill="rgba(254,243,199,0.28)" stroke="#fde68a" stroke-width="1.7"/>
+        <polygon points="11.4,12 20.6,12 19.4,22.8 12.6,22.8" fill="#d97706"/>
+      </g>
+      <ellipse cx="23" cy="30" rx="10" ry="4.5" fill="#d97706" stroke="#c084fc" stroke-width="1.4"/>
+      <circle cx="25" cy="23" r="2.2" fill="#22d3ee"/>
+      <circle cx="20" cy="25" r="2" fill="#f59e0b"/>
+      <circle cx="29" cy="26" r="1.8" fill="#c084fc"/>
+    </svg>`;
+  }
+  if (id === "pano_bar") {
+    return `<svg ${s}>
+      <path d="M6 21L18 10L32 18L20 30Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M9.5 23L21.5 12M15.5 26.8L27.5 15.8" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/>
+      <path d="M10 8V13M7.5 10.5H12.5M29 6V10M27 8H31" stroke="#fde047" stroke-width="1.8" stroke-linecap="round"/>
     </svg>`;
   }
   return `<svg ${s}>
@@ -34638,9 +35294,8 @@ var SinucationGame = class {
   spinPopoverOpen = false;
   walkStickX = 0;
   walkStickY = 0;
-  pendingStainKind = "beer";
   pendingStainSlotIdx = -1;
-  pendingStainConsumed = false;
+  lastTrickAnimCtx = {};
   chalkJokeIdx = 0;
   // UI elements
   elWorldOverlay = document.getElementById("world-overlay");
@@ -35105,7 +35760,18 @@ var SinucationGame = class {
     this.state.playerMods = freshMods();
     this.state.enemyMods = freshMods();
     this.state.rabbitFootReady = this.state.relics.includes("rabbit_foot");
-    const pool = ["bad_chalk", "padlock", "smoke", "cachaca", "saw", "cigarette"];
+    const pool = [
+      "bad_chalk",
+      "padlock",
+      "smoke",
+      "cachaca",
+      "saw",
+      "cigarette",
+      "copo_sujo",
+      "pano_bar",
+      "super_potencia",
+      "magnet_pulse"
+    ];
     this.state.enemyItems = [];
     const itemCount = Math.min(3, this.state.stage);
     for (let i = 0; i < itemCount; i++) {
@@ -35736,56 +36402,9 @@ var SinucationGame = class {
       if (this.state.phase === "selecting_stain" && e.button === 0) {
         const pt = this.scene3d.screenToTable(e.clientX, e.clientY);
         if (pt && pointInPolygon(pt[0], pt[1], this.state.tableDef.polygon)) {
-          const hitIdx = this.state.surfaces.findIndex((sz) => {
-            const nx = (pt[0] - sz.x) / (sz.rx + 8);
-            const ny = (pt[1] - sz.y) / (sz.ry + 8);
-            return nx * nx + ny * ny <= 1;
-          });
-          this.consumePendingStainTrickIfNeeded();
-          if (hitIdx >= 0) {
-            const old = this.state.surfaces[hitIdx];
-            this.state.surfaces.splice(hitIdx, 1);
-            this.scene3d.rebuildSurfaces(this.state.surfaces);
-            this.scene3d.spawnBurst(old.x, old.y, "#e2e8f0", 14);
-            this.spawnCallout(old.x, old.y, "MANCHA LIMPA!", "#e2e8f0");
-            this.showToast("MANCHA REMOVIDA! TOQUE EM OUTRO PONTO P/ POR MANCHA OU CONCLUA ABAIXO", 2.4);
-            this.updateHud();
-          } else {
-            const labelMap = {
-              beer: "CERVEJA",
-              oil: "OLEO",
-              ice: "GELO",
-              sandpaper: "LIXA"
-            };
-            const colMap = {
-              beer: "#f59e0b",
-              oil: "#c084fc",
-              ice: "#22d3ee",
-              sandpaper: "#fb923c"
-            };
-            this.state.surfaces.push({
-              kind: this.pendingStainKind,
-              x: pt[0],
-              y: pt[1],
-              rx: 66,
-              ry: 40,
-              label: labelMap[this.pendingStainKind]
-            });
-            this.scene3d.rebuildSurfaces(this.state.surfaces);
-            this.scene3d.spawnBurst(pt[0], pt[1], colMap[this.pendingStainKind], 16);
-            this.spawnCallout(
-              pt[0],
-              pt[1],
-              `+${labelMap[this.pendingStainKind]}!`,
-              colMap[this.pendingStainKind]
-            );
-            this.state.phase = "player_aim";
-            this.pendingStainSlotIdx = -1;
-            this.pendingStainConsumed = false;
-            this.updateHud();
-          }
+          this.applyRandomDirtyCupAt("player", pt[0], pt[1], this.pendingStainSlotIdx);
         } else {
-          this.showToast("TOQUE DENTRO DO PANO DA MESA PARA LIMPAR OU COLOCAR MANCHA", 1.8);
+          this.showToast("TOQUE DENTRO DO PANO DA MESA PARA VIRAR O COPO SUJO!", 1.8);
         }
         return;
       }
@@ -36224,40 +36843,74 @@ var SinucationGame = class {
       this.updateHud();
     }
   }
-  consumePendingStainTrickIfNeeded() {
-    if (this.pendingStainConsumed) return;
-    this.pendingStainConsumed = true;
-    sound.playSabotage("pano_mancha");
-    this.state.stats.sabotagesUsed++;
-    const idx = this.pendingStainSlotIdx >= 0 && this.state.playerItems[this.pendingStainSlotIdx] === "pano_mancha" ? this.pendingStainSlotIdx : this.state.playerItems.indexOf("pano_mancha");
-    if (idx >= 0) {
-      this.scene3d.triggerTrickUse3D("player", idx, "pano_mancha");
-      this.queueTrickShowcase("player", "use", "pano_mancha");
-      this.state.playerItems.splice(idx, 1);
-    }
+  buildBaseTrickAnimContext(extra = {}) {
+    const cue = this.state.balls.find((b) => b.owner === "cue" && !b.pocketed);
+    return {
+      cueX: cue ? cue.x : -160,
+      cueY: cue ? cue.y : 0,
+      aimAngle: this.state.aimAngle,
+      ...extra
+    };
   }
-  wipeAllTableStainsNow() {
-    if (this.state.surfaces.length === 0) {
-      this.showToast("O PANO JA ESTA SEM MANCHAS! TOQUE NA MESA PARA COLOCAR UMA", 1.8);
-      return;
+  applyRandomDirtyCupAt(actor, tx, ty, playerSlotIdx = -1) {
+    const pool = ["beer", "oil", "ice", "sandpaper"];
+    const rolled = pool[Math.floor(Math.random() * pool.length)];
+    const meta = {
+      beer: { label: "CERVEJA", hexStr: "#f59e0b", hexNum: 16096779 },
+      oil: { label: "OLEO", hexStr: "#c084fc", hexNum: 12616956 },
+      ice: { label: "GELO", hexStr: "#22d3ee", hexNum: 2282478 },
+      sandpaper: { label: "LIXA", hexStr: "#fb923c", hexNum: 16486972 }
+    };
+    const m = meta[rolled];
+    if (actor === "player") {
+      const idx = playerSlotIdx >= 0 && this.state.playerItems[playerSlotIdx] === "copo_sujo" ? playerSlotIdx : this.state.playerItems.indexOf("copo_sujo");
+      sound.playSabotage("copo_sujo");
+      this.state.stats.sabotagesUsed++;
+      if (idx >= 0) {
+        this.scene3d.triggerTrickUse3D(
+          "player",
+          idx,
+          "copo_sujo",
+          this.buildBaseTrickAnimContext({
+            targetX: tx,
+            targetY: ty,
+            stainColorHex: m.hexNum
+          })
+        );
+        this.queueTrickShowcase("player", "use", "copo_sujo");
+        this.state.playerItems.splice(idx, 1);
+      }
+      this.state.phase = "player_aim";
+      this.pendingStainSlotIdx = -1;
+    } else {
+      this.lastTrickAnimCtx = this.buildBaseTrickAnimContext({
+        targetX: tx,
+        targetY: ty,
+        stainColorHex: m.hexNum
+      });
     }
-    this.consumePendingStainTrickIfNeeded();
-    for (const sz of this.state.surfaces) {
-      this.scene3d.spawnBurst(sz.x, sz.y, "#e2e8f0", 12);
-    }
-    this.state.surfaces = [];
+    this.state.surfaces.push({
+      kind: rolled,
+      x: tx,
+      y: ty,
+      rx: 66,
+      ry: 40,
+      label: m.label
+    });
     this.scene3d.rebuildSurfaces(this.state.surfaces);
-    this.showToast("PANO LIMPO! AGORA TOQUE NA MESA P/ DERRAMAR NOVA MANCHA OU CLIQUE PRONTO", 2.6);
+    this.scene3d.spawnBurst(tx, ty, m.hexStr, 18);
+    this.showToast(
+      actor === "player" ? `COPO SUJO DERRAMADO: SURGIU MANCHA ALEATORIA (${m.label})!` : `${this.state.opponent.name.toUpperCase()} VIROU UM COPO SUJO NA MESA!`,
+      2.6
+    );
     this.updateHud();
   }
-  finishStainSelection(cancelledIfUnused = false) {
+  finishStainSelection(cancelled = false) {
     if (this.state.phase !== "selecting_stain") return;
-    const unused = !this.pendingStainConsumed;
     this.state.phase = "player_aim";
     this.pendingStainSlotIdx = -1;
-    this.pendingStainConsumed = false;
-    if (unused && cancelledIfUnused) {
-      this.showToast("PANO E COPO GUARDADO DE VOLTA NA BANDEJA", 1.4);
+    if (cancelled) {
+      this.showToast("COPO SUJO GUARDADO DE VOLTA NA BANDEJA", 1.4);
     }
     this.updateHud();
   }
@@ -36467,11 +37120,17 @@ var SinucationGame = class {
     if (decision.useItem) {
       const idx = this.state.enemyItems.indexOf(decision.useItem);
       const usedSlot = idx >= 0 ? idx : 0;
-      if (idx >= 0) this.state.enemyItems.splice(idx, 1);
-      this.scene3d.triggerTrickUse3D("enemy", usedSlot, decision.useItem);
-      this.queueTrickShowcase("enemy", "use", decision.useItem);
-      this.applySabotageEffect("enemy", decision.useItem, decision.lockPocketId);
-      this.scene3d.triggerOpponentGesture();
+      if (this.applySabotageEffect("enemy", decision.useItem, decision.lockPocketId)) {
+        if (idx >= 0) this.state.enemyItems.splice(idx, 1);
+        this.scene3d.triggerTrickUse3D(
+          "enemy",
+          usedSlot,
+          decision.useItem,
+          this.lastTrickAnimCtx
+        );
+        this.queueTrickShowcase("enemy", "use", decision.useItem);
+        this.scene3d.triggerOpponentGesture();
+      }
       this.updateHud();
     }
     const enemyShotDelayMs = decision.useItem ? 1550 : 700;
@@ -36502,9 +37161,16 @@ var SinucationGame = class {
     const myMods = actor === "player" ? this.state.playerMods : this.state.enemyMods;
     const foeMods = actor === "player" ? this.state.enemyMods : this.state.playerMods;
     const def = SABOTAGES[itemId];
+    this.lastTrickAnimCtx = this.buildBaseTrickAnimContext();
     if (itemId === "cachaca" && myMods.drankThisTurn) {
       if (actor === "player") {
         this.showToast("VOCE JA TOMOU UMA DOSE NESTE TURNO!", 1.8);
+      }
+      return false;
+    }
+    if (itemId === "pano_bar" && this.state.surfaces.length === 0) {
+      if (actor === "player") {
+        this.showToast("NAO HA MANCHAS NA MESA PARA LIMPAR AGORA!", 2);
       }
       return false;
     }
@@ -36595,6 +37261,10 @@ var SinucationGame = class {
       const extraBall = createBall(nextId, nextNum, targetOwner, "classic", spot[0], spot[1]);
       this.state.balls.push(extraBall);
       this.scene3d.syncBalls(this.state.balls, false);
+      this.lastTrickAnimCtx = this.buildBaseTrickAnimContext({
+        targetX: spot[0],
+        targetY: spot[1]
+      });
       this.scene3d.spawnBurst(
         spot[0],
         spot[1],
@@ -36611,27 +37281,31 @@ var SinucationGame = class {
         targetOwner === "enemy" ? "BOLA CLANDESTINA JOGADA NA MESA: +1 BOLA PRO ADVERSARIO LIMPAR!" : "O RIVAL JOGOU +1 BOLA EXTRA PRO SEU GRUPO!",
         2.5
       );
-    } else if (itemId === "pano_mancha") {
-      if (actor === "enemy") {
-        const pBall = this.state.balls.find((b) => b.owner === "player" && !b.pocketed);
-        const sx = pBall ? pBall.x * 0.55 : -40;
-        const sy = pBall ? pBall.y * 0.55 : 0;
-        this.state.surfaces.push({
-          kind: "beer",
-          x: sx,
-          y: sy,
-          rx: 64,
-          ry: 38,
-          label: "CERVEJA"
-        });
-        this.scene3d.rebuildSurfaces(this.state.surfaces);
-        this.scene3d.spawnBurst(sx, sy, "#f59e0b", 14);
-        this.showToast("RIVAL DERRAMOU CERVEJA NO PANO!", 2.2);
+    } else if (itemId === "copo_sujo") {
+      const pBall = this.state.balls.find((b) => b.owner === "player" && !b.pocketed);
+      const sx = pBall ? pBall.x * 0.55 : (Math.random() - 0.5) * 140;
+      const sy = pBall ? pBall.y * 0.55 : (Math.random() - 0.5) * 90;
+      this.applyRandomDirtyCupAt(actor, sx, sy);
+    } else if (itemId === "pano_bar") {
+      const wipedSpots = this.state.surfaces.map((s) => [s.x, s.y]);
+      this.lastTrickAnimCtx = this.buildBaseTrickAnimContext({ wipedSpots });
+      for (const [wx, wy] of wipedSpots) {
+        this.scene3d.spawnBurst(wx, wy, "#f8fafc", 12);
       }
+      this.state.surfaces = [];
+      this.scene3d.rebuildSurfaces(this.state.surfaces);
+      this.showToast(
+        actor === "player" ? "PANO DE BAR PASSADO: TODAS AS MANCHAS FORAM LIMPAS!" : `${this.state.opponent.name.toUpperCase()} PASSOU O PANO E LIMPOU AS MANCHAS!`,
+        2.4
+      );
     } else if (itemId === "padlock" && pocketId !== void 0) {
       const pk = this.state.pockets.find((p) => p.id === pocketId);
       if (pk) {
         pk.lockedTurns = 2;
+        this.lastTrickAnimCtx = this.buildBaseTrickAnimContext({
+          targetX: pk.x,
+          targetY: pk.y
+        });
         this.scene3d.spawnBurst(pk.x, pk.y, "#94a3b8", 12);
         this.spawnCallout(pk.x, pk.y, "TRANCADA!", "#94a3b8");
         this.showToast("CACAPA TRANCADA POR 2 TURNOS!", 2);
@@ -36642,10 +37316,10 @@ var SinucationGame = class {
   applyPadlockToPocket(pk) {
     const idx = this.state.playerItems.indexOf("padlock");
     if (idx >= 0) {
-      this.scene3d.triggerTrickUse3D("player", idx, "padlock");
+      this.applySabotageEffect("player", "padlock", pk.id);
+      this.scene3d.triggerTrickUse3D("player", idx, "padlock", this.lastTrickAnimCtx);
       this.queueTrickShowcase("player", "use", "padlock");
       this.state.playerItems.splice(idx, 1);
-      this.applySabotageEffect("player", "padlock", pk.id);
     }
     this.state.phase = "player_aim";
     this.updateHud();
@@ -36992,10 +37666,8 @@ var SinucationGame = class {
       actionLabel: canUseNow ? `${uiIcon("play", 13)} USAR TRUQUE AGORA` : void 0,
       onAction: canUseNow ? () => {
         this.hideInspector();
-        if (id === "pano_mancha") {
+        if (id === "copo_sujo") {
           this.pendingStainSlotIdx = idx;
-          this.pendingStainConsumed = false;
-          this.pendingStainKind = "beer";
           this.state.phase = "selecting_stain";
           this.updateHud();
           return;
@@ -37013,7 +37685,7 @@ var SinucationGame = class {
           return;
         }
         if (this.applySabotageEffect("player", id)) {
-          this.scene3d.triggerTrickUse3D("player", idx, id);
+          this.scene3d.triggerTrickUse3D("player", idx, id, this.lastTrickAnimCtx);
           this.queueTrickShowcase("player", "use", id);
           this.state.playerItems.splice(idx, 1);
         }
@@ -37081,7 +37753,7 @@ var SinucationGame = class {
       `
       <div class="modal-card title-hub-card">
         <div>
-          <span class="logo-badge">TEFO GAMES \xB7 V0.9</span>
+          <span class="logo-badge">TEFO GAMES \xB7 V0.9.5</span>
           <h1 class="hero-logo">SINUCATION</h1>
           <p class="modal-sub" style="max-width:440px;margin:4px auto 0">
             Sinuca 3D clandestina de eliminacao tatica e mutacao de boteco. Limpe suas bolas + Bola 8 ou apague as vidas do rival na base do truque sujo.
@@ -37932,23 +38604,17 @@ var SinucationGame = class {
       this.elActionHint.classList.add("visible");
       document.getElementById("btn-cancel-padlock")?.addEventListener("click", () => this.cancelPocketSelection());
     } else if (s.phase === "selecting_stain") {
-      const k = this.pendingStainKind;
       this.elActionHint.innerHTML = `
-        <button class="btn-mini" id="btn-wipe-stains" style="border-color:#e2e8f0">LIMPAR (${s.surfaces.length})</button>
-        <button class="btn-mini ${k === "beer" ? "active-mode" : ""}" data-stain-k="beer">CERVEJA</button>
-        <button class="btn-mini ${k === "oil" ? "active-mode" : ""}" data-stain-k="oil">OLEO</button>
-        <button class="btn-mini ${k === "ice" ? "active-mode" : ""}" data-stain-k="ice">GELO</button>
-        <span style="color:var(--amber-bright);font-weight:800;font-size:10px">TOQUE NO PANO</span>
-        <button class="btn-mini" id="btn-done-stain">${this.pendingStainConsumed ? "PRONTO" : "CANCELAR"}</button>
+        ${trickSvg("copo_sujo", 20)}
+        <span style="color:var(--amber-bright);font-weight:800">TOQUE NO PANO P/ VIRAR O COPO SUJO (MANCHA ALEATORIA)</span>
+        <button class="btn-mini active-mode" id="btn-spill-center">JOGAR NO MEIO</button>
+        <button class="btn-mini" id="btn-done-stain">CANCELAR</button>
       `;
       this.elActionHint.classList.add("visible");
-      document.getElementById("btn-wipe-stains")?.addEventListener("click", () => this.wipeAllTableStainsNow());
-      this.elActionHint.querySelectorAll("[data-stain-k]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          this.pendingStainKind = btn.dataset.stainK;
-          this.updateHud();
-        });
-      });
+      document.getElementById("btn-spill-center")?.addEventListener(
+        "click",
+        () => this.applyRandomDirtyCupAt("player", -15, 0, this.pendingStainSlotIdx)
+      );
       document.getElementById("btn-done-stain")?.addEventListener("click", () => this.finishStainSelection(true));
     } else if (s.phase === "player_aim" && s.ballInHand) {
       this.elActionHint.innerHTML = `
@@ -38033,7 +38699,7 @@ var SinucationGame = class {
     } else if (s.phase === "selecting_pocket") {
       safetyHtml = `<span class="safety-tag safety-ok">ESCOLHA A CACAPA</span>`;
     } else if (s.phase === "selecting_stain") {
-      safetyHtml = `<span class="safety-tag safety-hand">LIMPE OU TOQUE P/ MANCHA</span>`;
+      safetyHtml = `<span class="safety-tag safety-hand">ONDE VIRAR O COPO?</span>`;
     }
     slot.innerHTML = safetyHtml;
   }
