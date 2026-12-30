@@ -37715,6 +37715,33 @@ var SinucationGame = class {
     this.elModal.classList.toggle("peek-3d", mode === "peek-3d");
     this.elModal.classList.toggle("title-hub-bg", mode === "title-hub");
     this.elModal.classList.add("visible");
+    const cardEl = this.elModal.querySelector(".modal-card");
+    if (cardEl) {
+      let scrollPid = null;
+      let lastLocalY = 0;
+      let movedPx = 0;
+      cardEl.addEventListener("pointerdown", (e) => {
+        if (e.pointerType !== "touch" || !this.scene3d.forcedLandscape) return;
+        scrollPid = e.pointerId;
+        lastLocalY = this.scene3d.clientToLocal(e.clientX, e.clientY).y;
+        movedPx = 0;
+      });
+      cardEl.addEventListener("pointermove", (e) => {
+        if (e.pointerId !== scrollPid || !this.scene3d.forcedLandscape) return;
+        const curY = this.scene3d.clientToLocal(e.clientX, e.clientY).y;
+        const dy = curY - lastLocalY;
+        lastLocalY = curY;
+        movedPx += Math.abs(dy);
+        if (movedPx > 4) {
+          cardEl.scrollTop -= dy;
+        }
+      });
+      const endScroll = (e) => {
+        if (e.pointerId === scrollPid) scrollPid = null;
+      };
+      cardEl.addEventListener("pointerup", endScroll);
+      cardEl.addEventListener("pointercancel", endScroll);
+    }
   }
   hideModal() {
     this.elModal.classList.remove("visible", "peek-3d", "title-hub-bg");
@@ -37753,7 +37780,7 @@ var SinucationGame = class {
       `
       <div class="modal-card title-hub-card">
         <div>
-          <span class="logo-badge">TEFO GAMES \xB7 V0.9.5</span>
+          <span class="logo-badge">TEFO GAMES \xB7 V0.9.6</span>
           <h1 class="hero-logo">SINUCATION</h1>
           <p class="modal-sub" style="max-width:440px;margin:4px auto 0">
             Sinuca 3D clandestina de eliminacao tatica e mutacao de boteco. Limpe suas bolas + Bola 8 ou apague as vidas do rival na base do truque sujo.
@@ -37803,53 +37830,51 @@ var SinucationGame = class {
   showLoadoutSelectModal() {
     const loadoutsHtml = LOADOUTS.map((ld) => {
       const selected = ld.id === this.chosenLoadoutId;
-      const ballsRow = ld.deck.map((m) => ballMutationSvg(m, 24, "player")).join("");
-      const tricksRow = ld.items.map((it) => trickSvg(it, 26)).join("");
+      const ballsRow = ld.deck.map((m) => ballMutationSvg(m, 22, "player")).join("");
+      const tricksRow = ld.items.map((it) => trickSvg(it, 23)).join("");
       const cueDef = CUES[ld.cue];
       return `
         <div class="offer-card ${selected ? "selected-card" : ""}" data-loadout="${ld.id}" style="cursor:pointer">
-          <div style="display:flex;flex-direction:column;gap:7px">
+          <div style="display:flex;flex-direction:column;gap:5px">
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <span class="cat-pill cat-relic">MALANDRO</span>
-              <span class="cash-pill">${uiIcon("coin", 13)} $${ld.cash}</span>
+              <span class="cat-pill cat-relic">${selected ? "SELECIONADO" : "MALANDRO"}</span>
+              <span class="cash-pill">${uiIcon("coin", 12)} $${ld.cash}</span>
             </div>
             <h4>${ld.name}</h4>
             <p>${ld.subtitle}</p>
-            <div class="deck-strip" style="padding:5px 7px;justify-content:space-between">
-              <span style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800">
-                ${cueSvg(ld.cue, 22)} ${cueDef.shortName}
+            <div class="deck-strip" style="padding:4px 6px;justify-content:space-between">
+              <span style="display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:800">
+                ${cueSvg(ld.cue, 19)} ${cueDef.shortName}
               </span>
-              <span style="display:inline-flex;gap:3px">${tricksRow}</span>
+              <span style="display:inline-flex;gap:2px">${tricksRow}</span>
             </div>
-            <div style="display:flex;align-items:center;gap:4px">
-              <span style="font-size:9.5px;color:var(--muted);font-weight:800">BOLAS:</span>
+            <div style="display:flex;align-items:center;gap:3px;flex-wrap:wrap">
+              <span style="font-size:9px;color:var(--muted);font-weight:800">BOLAS:</span>
               ${ballsRow}
             </div>
           </div>
           <button class="${selected ? "btn-primary" : "btn-mini"}" style="width:100%">
-            ${selected ? `${uiIcon("check", 14)} SELECIONADO` : "ESCOLHER ESTILO"}
+            ${selected ? `${uiIcon("play", 13)} INICIAR PARTIDA` : "SELECIONAR ESTILO"}
           </button>
         </div>
       `;
     }).join("");
     this.showModal(`
       <div class="modal-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
           <div>
-            <div style="font-size:10.5px;color:var(--amber);font-weight:800">PREPARACAO DE PARTIDA</div>
+            <div style="font-size:10px;color:var(--amber);font-weight:800">PREPARACAO DE PARTIDA \xB7 TOQUE NO ESTILO SELECIONADO PARA JOGAR</div>
             <h2 class="modal-title">ESCOLHA SEU ESTILO DE MALANDRO</h2>
           </div>
-          <button class="btn-mini" id="btn-back-hub">VOLTAR AO MENU</button>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button class="btn-mini" id="btn-back-hub">VOLTAR</button>
+            <button class="btn-primary" id="btn-confirm-loadout">
+              ${uiIcon("play", 14)} ENTRAR NO PORAO
+            </button>
+          </div>
         </div>
 
         <div class="grid-3">${loadoutsHtml}</div>
-
-        <div class="modal-actions" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-          <span style="font-size:11px;color:var(--muted)">Clique no taco na mesa e puxe como estilingue para tacar.</span>
-          <button class="btn-primary" id="btn-confirm-loadout">
-            ${uiIcon("play", 15)} ENTRAR NO PORAO ${uiIcon("arrow_right", 15)}
-          </button>
-        </div>
       </div>
     `);
     document.getElementById("btn-back-hub")?.addEventListener("click", () => {
@@ -37857,7 +37882,12 @@ var SinucationGame = class {
     });
     this.elModal.querySelectorAll("[data-loadout]").forEach((card) => {
       card.addEventListener("click", () => {
-        this.chosenLoadoutId = card.dataset.loadout ?? LOADOUTS[0].id;
+        const clickedId = card.dataset.loadout ?? LOADOUTS[0].id;
+        if (clickedId === this.chosenLoadoutId) {
+          this.startNewRun(clickedId);
+          return;
+        }
+        this.chosenLoadoutId = clickedId;
         this.showLoadoutSelectModal();
       });
     });
@@ -38469,7 +38499,7 @@ var SinucationGame = class {
     this.state.tableChoices = tierTables;
     const cardsHtml = tierTables.map(
       (t, i) => `
-        <div class="offer-card">
+        <div class="offer-card" data-pick-table="${i}" style="cursor:pointer">
           <div style="display:flex;flex-direction:column;gap:6px">
             <span class="cat-pill cat-cue">MESA ${this.state.stage}/${this.state.maxStages} \xB7 ${t.pockets.length} CACAPAS</span>
             <h4>${t.name}</h4>
@@ -38480,7 +38510,7 @@ var SinucationGame = class {
               <span>Recompensa: <strong>+$${nextOpp.rewardCash}</strong></span>
             </div>
           </div>
-          <button class="btn-primary" data-pick-table="${i}">
+          <button class="btn-primary" style="width:100%">
             ENTRAR NESTA MESA ${uiIcon("arrow_right", 14)}
           </button>
         </div>
@@ -38499,9 +38529,9 @@ var SinucationGame = class {
         <div class="grid-2">${cardsHtml}</div>
       </div>
     `);
-    this.elModal.querySelectorAll("[data-pick-table]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const idx = Number(btn.dataset.pickTable);
+    this.elModal.querySelectorAll("[data-pick-table]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const idx = Number(card.dataset.pickTable);
         this.startMatchOnTable(tierTables[idx], nextOpp);
       });
     });
