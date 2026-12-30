@@ -3,7 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#080a09" />
+  <meta name="theme-color" content="#070908" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <title>SINUCATION · Tefo Games</title>
   <style>
     :root {
@@ -50,6 +54,12 @@
       height: 100vh;
       height: 100dvh;
       overflow: hidden;
+    }
+    #app.force-landscape {
+      position: fixed;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
     }
 
     #stage3d {
@@ -403,12 +413,12 @@
       left: 8px;
       top: 60px;
       bottom: 56px;
-      width: 86px;
+      width: 92px;
       z-index: 10;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 6px;
+      gap: 5px;
       pointer-events: none;
     }
 
@@ -417,7 +427,7 @@
       background: var(--panel);
       border: 2px solid var(--border);
       border-radius: 6px;
-      padding: 6px 5px;
+      padding: 5px 4px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -439,48 +449,209 @@
       padding: 0 2px;
     }
 
-    #btn-spin-reset {
-      background: none;
-      border: none;
-      color: var(--amber);
-      cursor: pointer;
-      padding: 0;
-      opacity: 0.35;
-      display: inline-flex;
+    #btn-touch-mode {
+      border-color: var(--cyan);
+      color: #a5f3fc;
+      background: rgba(8, 45, 58, 0.75);
+      padding: 5px 4px;
+      gap: 4px;
     }
-    #btn-spin-reset.active { opacity: 1; }
+    #btn-touch-mode.active-mode {
+      background: var(--amber);
+      color: #141108;
+      border-color: #fff;
+      box-shadow: 0 0 12px rgba(234, 179, 8, 0.65);
+    }
+
+    /* Minimized Collapsible Spin Button */
+    #btn-spin-toggle {
+      pointer-events: auto;
+      width: 100%;
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 6px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.75);
+      transition: border-color 0.15s, background 0.15s, transform 0.12s;
+    }
+    #btn-spin-toggle:hover {
+      border-color: var(--amber);
+      transform: translateY(-1px);
+    }
+    #btn-spin-toggle.has-spin {
+      border-color: var(--amber);
+      color: var(--amber-bright);
+    }
+    #btn-spin-toggle.open {
+      border-color: var(--amber-bright);
+      background: #231e12;
+      color: var(--amber-bright);
+    }
+
+    #spin-mini-ball {
+      position: relative;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 30%, #ffffff, #e7ddca 65%, #968b77 100%);
+      border: 1.5px solid #090b0a;
+      flex-shrink: 0;
+    }
+    #spin-mini-dot {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #dc2626;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    /* Floating Spin Pad Popover (opens ONLY on click) */
+    #spin-popover {
+      position: absolute;
+      left: 106px;
+      top: 150px;
+      z-index: 28;
+      width: 148px;
+      background: rgba(14, 18, 16, 0.97);
+      border: 2px solid var(--amber);
+      border-radius: 8px;
+      padding: 8px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.92);
+      pointer-events: auto;
+    }
+    #spin-popover.visible {
+      display: flex;
+    }
 
     #spin-pad {
       position: relative;
-      width: 54px;
-      height: 54px;
+      width: 78px;
+      height: 78px;
       border-radius: 50%;
       background: radial-gradient(circle at 32% 30%, #ffffff, #ece2cc 58%, #9e937d 100%);
       border: 2px solid #0b0d0c;
-      box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.7);
+      box-shadow: inset 0 -4px 7px rgba(0, 0, 0, 0.38), 0 3px 8px rgba(0, 0, 0, 0.75);
       cursor: crosshair;
       touch-action: none;
     }
     #spin-pad::before, #spin-pad::after {
       content: "";
       position: absolute;
-      background: rgba(185, 28, 28, 0.32);
+      background: rgba(185, 28, 28, 0.34);
     }
-    #spin-pad::before { left: 50%; top: 5px; bottom: 5px; width: 1px; }
-    #spin-pad::after { top: 50%; left: 5px; right: 5px; height: 1px; }
+    #spin-pad::before { left: 50%; top: 7px; bottom: 7px; width: 1px; }
+    #spin-pad::after { top: 50%; left: 7px; right: 7px; height: 1px; }
 
     #spin-dot {
       position: absolute;
-      width: 12px;
-      height: 12px;
+      width: 14px;
+      height: 14px;
       border-radius: 50%;
       background: #dc2626;
       border: 2px solid #fff;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
       pointer-events: none;
+    }
+
+    #spin-readout {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: var(--amber-bright);
+      letter-spacing: 0.3px;
+      text-align: center;
+    }
+
+    /* Floating Touch Free-Walk & Camera HUD */
+    #walk-hud {
+      position: absolute;
+      left: 106px;
+      bottom: 58px;
+      z-index: 24;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: rgba(11, 16, 15, 0.9);
+      border: 2px solid var(--cyan);
+      border-radius: 10px;
+      padding: 7px 9px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.88);
+      pointer-events: auto;
+    }
+    #walk-hud.visible {
+      display: flex;
+    }
+
+    #walk-pad {
+      position: relative;
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(34, 211, 238, 0.14) 0%, rgba(12, 18, 17, 0.92) 72%);
+      border: 2px solid rgba(34, 211, 238, 0.65);
+      touch-action: none;
+      cursor: grab;
+      flex-shrink: 0;
+    }
+    #walk-pad::before, #walk-pad::after {
+      content: "";
+      position: absolute;
+      background: rgba(34, 211, 238, 0.22);
+      pointer-events: none;
+    }
+    #walk-pad::before { left: 50%; top: 10px; bottom: 10px; width: 1px; }
+    #walk-pad::after { top: 50%; left: 10px; right: 10px; height: 1px; }
+
+    #walk-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle at 35% 35%, #67e8f9, #0891b2);
+      border: 2px solid #ecfeff;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 7.5px;
+      font-weight: 900;
+      color: #042f2e;
+      pointer-events: none;
+    }
+
+    .walk-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .walk-hint {
+      font-size: 8.5px;
+      font-weight: 800;
+      color: #a5f3fc;
+      max-width: 118px;
+      line-height: 1.2;
     }
 
     .fine-nudge-row {
@@ -749,23 +920,80 @@
     .safety-warn { color: #fca5a5; border-color: var(--danger); background: rgba(239, 68, 68, 0.2); }
     .safety-hand { color: #a5f3fc; border-color: var(--cyan); background: rgba(34, 211, 238, 0.16); }
 
-    /* Floating Item Inspector Popover */
+    /* Mobile-First Centered Element Detail Inspector Window */
     #inspector {
       position: absolute;
-      left: 14px;
-      bottom: 58px;
-      z-index: 25;
-      width: 295px;
-      background: #131816;
+      left: 50%;
+      bottom: 56px;
+      transform: translateX(-50%);
+      z-index: 32;
+      width: min(375px, calc(100% - 196px));
+      min-width: 250px;
+      background: rgba(15, 21, 18, 0.98);
       border: 2px solid var(--amber);
-      border-radius: 7px;
+      border-radius: 9px;
       padding: 10px 12px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.92);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.94), 0 0 18px rgba(234, 179, 8, 0.22);
       display: none;
       flex-direction: column;
       gap: 7px;
+      pointer-events: auto;
     }
     #inspector.visible { display: flex; }
+
+    .insp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .insp-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .insp-medallion {
+      width: 36px;
+      height: 36px;
+      border-radius: 7px;
+      background: #0b0f0d;
+      border: 1.5px solid var(--border-hi);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .insp-kicker {
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      display: block;
+    }
+    .insp-title {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--text);
+      line-height: 1.15;
+    }
+    .insp-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.32;
+    }
+    .insp-effect-box {
+      background: rgba(234, 179, 8, 0.1);
+      border: 1px solid rgba(234, 179, 8, 0.4);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 10.5px;
+      color: #fef3c7;
+      line-height: 1.3;
+    }
+    .insp-effect-box strong {
+      color: var(--amber-bright);
+    }
 
     /* Stacked Toast Queue above Modals (z-index 45) */
     #toast-stack {
@@ -1236,18 +1464,26 @@
     }
 
     @media (orientation: portrait) and (max-width: 650px) {
-      #portrait-hint { display: block; }
+      #portrait-hint { display: none; }
     }
 
-    @media (max-height: 440px) {
+    @media (max-height: 440px), (orientation: portrait) and (max-width: 500px) {
       #topbar { min-height: 38px; top: 3px; }
       .vs-wing { padding: 2px 6px; gap: 5px; }
       #vs-center { padding: 2px 7px; }
       #bottom-bar { height: 38px; bottom: 3px; }
-      #left-controls, #right-controls { top: 45px; bottom: 44px; width: 76px; }
-      #fine-wheel { height: 38px; width: 50px; }
-      #spin-pad { width: 40px; height: 40px; }
-      .ctrl-card { padding: 4px 3px; gap: 2px; }
+      #left-controls { top: 45px; bottom: 44px; width: 84px; gap: 3px; }
+      #right-controls { top: 45px; bottom: 44px; width: 74px; }
+      #fine-wheel { height: 34px; width: 50px; }
+      .snap-btn { padding: 2px 1px; font-size: 8px; }
+      #btn-spin-toggle { padding: 3px 5px; font-size: 8.5px; }
+      #spin-popover { left: 96px; top: 82px; padding: 7px; gap: 5px; }
+      #spin-pad { width: 68px; height: 68px; }
+      #walk-hud { left: 96px; bottom: 44px; padding: 5px 7px; gap: 6px; }
+      #walk-pad { width: 74px; height: 74px; }
+      #walk-knob { width: 28px; height: 28px; }
+      #inspector { bottom: 43px; padding: 8px 10px; gap: 5px; width: min(355px, calc(100% - 176px)); }
+      .ctrl-card { padding: 3px; gap: 2px; }
       .slot-btn { width: 32px; height: 30px; }
       #btn-deck-peek { height: 30px; padding: 0 7px; font-size: 10px; }
       .modal-card { max-height: 95dvh; padding: 8px 12px; gap: 5px; }
@@ -1311,6 +1547,7 @@
         </div>
         <div id="hud-enemy-avatar"></div>
         <div class="top-util-btns">
+          <button class="icon-btn" id="btn-fullscreen" title="Tela Cheia Horizontal"></button>
           <button class="icon-btn" id="btn-sound" title="Ligar / Silenciar Som"></button>
           <button class="icon-btn" id="btn-help" title="Guia Visual e Colecao"></button>
           <button class="icon-btn" id="btn-pause" title="Menu de Pausa e Opcoes"></button>
@@ -1324,24 +1561,29 @@
 
     <aside id="left-controls">
       <div class="ctrl-card" style="width:100%">
-        <button class="btn-mini" id="btn-touch-mode" style="width:100%;font-size:10px" title="Alterna arraste de 1 dedo entre Mirar Taco e Girar Camera Livre"></button>
+        <button class="btn-mini" id="btn-touch-mode" style="width:100%;font-size:9.5px" title="Modo Livre Touch: abre joystick para caminhar pelo boteco e girar a camera 360 graus (Tecla C)"></button>
         <div class="snap-row">
-          <button class="snap-btn active-snap" id="btn-snap-45" title="Visao Aerea 45 graus da mesa toda (Tecla R)"></button>
-          <button class="snap-btn" id="btn-snap-cue" title="Alinhar atras do taco"></button>
-          <button class="snap-btn" id="btn-snap-top" title="Visao de planta 80 graus"></button>
+          <button class="snap-btn active-snap" id="btn-snap-45" title="Visao Aerea Sul 45 graus (Tecla R)">SUL</button>
+          <button class="snap-btn" id="btn-snap-cue" title="Visao baixa alinhada atras do taco">TACO</button>
+          <button class="snap-btn" id="btn-snap-top" title="Visao de planta 85 graus">TOPO</button>
         </div>
-        <button class="btn-mini" id="btn-cue" style="width:100%;font-size:9.5px;padding:4px 5px" title="Trocar Taco (Tecla X)"></button>
+        <div class="snap-row">
+          <button class="snap-btn" id="btn-snap-west" title="Cabeceira Oeste (lado do estouro)">OESTE</button>
+          <button class="snap-btn" id="btn-snap-north" title="Visao Norte (lado do oponente)">NORTE</button>
+          <button class="snap-btn" id="btn-snap-east" title="Cabeceira Leste (lado do triangulo)">LESTE</button>
+        </div>
+        <div class="snap-row">
+          <button class="snap-btn" id="btn-orbit-left" title="Girar camera 45 graus para a esquerda (Tecla Q)">↺45°</button>
+          <button class="snap-btn" id="btn-snap-bar" title="Passear pelos cantos do boteco (Caramelo, Caca-Niquel, Litrao)">BAR</button>
+          <button class="snap-btn" id="btn-orbit-right" title="Girar camera 45 graus para a direita (Tecla E)">↻45°</button>
+        </div>
+        <button class="btn-mini" id="btn-cue" style="width:100%;font-size:9px;padding:3px 4px" title="Trocar Taco (Tecla X)"></button>
       </div>
 
-      <div class="ctrl-card" style="width:100%">
-        <div class="ctrl-label">
-          <span>EFEITO</span>
-          <button id="btn-spin-reset" title="Centralizar efeito na branca"></button>
-        </div>
-        <div id="spin-pad" title="Arraste o ponto vermelho para dar efeito na branca; duplo clique centraliza">
-          <div id="spin-dot"></div>
-        </div>
-      </div>
+      <button id="btn-spin-toggle" title="Abrir ou minimizar ajuste de Efeito na bola branca">
+        <span id="spin-mini-ball"><span id="spin-mini-dot"></span></span>
+        <span id="spin-toggle-label">EFEITO</span>
+      </button>
 
       <div class="ctrl-card" style="width:100%">
         <span class="ctrl-label" style="justify-content:center">MIRA FINA</span>
@@ -1352,6 +1594,36 @@
         <div id="fine-wheel" title="Arraste verticalmente para ajuste milimetrico de angulo"></div>
       </div>
     </aside>
+
+    <div id="spin-popover">
+      <div class="ctrl-label" style="width:100%">
+        <span style="color:var(--amber-bright)">EFEITO BRANCA</span>
+        <button class="icon-btn" id="btn-spin-close" style="width:22px;height:22px" title="Minimizar caixa de efeito">✕</button>
+      </div>
+      <div id="spin-pad" title="Arraste o ponto vermelho para aplicar efeito na bola branca">
+        <div id="spin-dot"></div>
+      </div>
+      <div id="spin-readout">CENTRO (SEM EFEITO)</div>
+      <div style="display:flex;gap:4px;width:100%">
+        <button class="btn-mini" id="btn-spin-reset" style="flex:1;padding:4px;font-size:9.5px" title="Centralizar efeito">ZERAR</button>
+        <button class="btn-mini active-mode" id="btn-spin-ok" style="padding:4px 8px;font-size:9.5px" title="Confirmar e minimizar">OK</button>
+      </div>
+    </div>
+
+    <div id="walk-hud">
+      <div id="walk-pad" title="Arraste para caminhar livremente pelo cenario e ao redor da mesa">
+        <div id="walk-knob">ANDAR</div>
+      </div>
+      <div class="walk-actions">
+        <span class="walk-hint">ARRASTE A TELA PARA OLHAR 360°</span>
+        <button class="btn-mini" id="btn-walk-1p" style="font-size:9.5px;padding:4px 6px" title="Alternar entre caminhar em 1a pessoa pelo bar ou camera orbital"></button>
+        <div style="display:flex;gap:4px">
+          <button class="btn-mini" id="btn-zoom-in" style="flex:1;padding:3px 6px;font-size:11px" title="Aproximar Zoom">+</button>
+          <button class="btn-mini" id="btn-zoom-out" style="flex:1;padding:3px 6px;font-size:11px" title="Afastar Zoom">-</button>
+        </div>
+        <button class="btn-mini active-mode" id="btn-walk-exit" style="font-size:9.5px;padding:4px 6px" title="Voltar para o modo de mirar o taco">VOLTAR MIRA</button>
+      </div>
+    </div>
 
     <aside id="right-controls">
       <div id="power-box">
@@ -1384,6 +1656,6 @@
     <div id="modal-overlay"></div>
   </div>
 
-  <script type="module" src="./assets/app.js?v=10"></script>
+  <script type="module" src="./assets/app.js?v=16"></script>
 </body>
 </html>
