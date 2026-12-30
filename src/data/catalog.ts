@@ -18,11 +18,11 @@ export const LOADOUTS: LoadoutDef[] = [
   {
     id: 'esquina',
     name: 'Malandro de Esquina',
-    subtitle: 'Equilibrado: Taco de Boteco, Chumbo + Ouro, Mao Boba, Pano e Copo Sujo e Cigarro.',
+    subtitle: 'Equilibrado: Taco de Boteco, Chumbo + Ouro, Copo Sujo, Pano de Bar, Mao Boba e Cigarro.',
     cash: 5,
     cue: 'bar',
     deck: ['classic', 'classic', 'classic', 'lead', 'gold'],
-    items: ['mao_boba', 'pano_mancha', 'cigarette'],
+    items: ['copo_sujo', 'pano_bar', 'mao_boba', 'cigarette'],
   },
   {
     id: 'quebrador',
@@ -336,14 +336,23 @@ export const SABOTAGES: Record<SabotageId, SabotageDef> = {
     icon: '+1B',
     desc: 'Joga mais uma bola vermelha na mesa para o adversario ter que encacapar.',
   },
-  pano_mancha: {
-    id: 'pano_mancha',
-    name: 'Pano e Copo Sujo',
+  copo_sujo: {
+    id: 'copo_sujo',
+    name: 'Copo Sujo',
     target: 'match',
-    price: 4,
+    price: 3,
     color: '#eab308',
+    icon: 'COP',
+    desc: 'Toque no pano para virar o copo e espalhar uma mancha aleatoria (Cerveja, Oleo, Gelo ou Lixa)!',
+  },
+  pano_bar: {
+    id: 'pano_bar',
+    name: 'Pano de Bar',
+    target: 'match',
+    price: 3,
+    color: '#e2e8f0',
     icon: 'PAN',
-    desc: 'Limpa manchas da mesa e permite tocar no pano para colocar uma nova mancha (Cerveja, Oleo ou Gelo).',
+    desc: 'Passa o pano no feltro e limpa todas as manchas da mesa na hora.',
   },
 };
 

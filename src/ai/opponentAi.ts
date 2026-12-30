@@ -129,6 +129,16 @@ export function chooseEnemyTurn(state: RunState): AiTurnDecision {
       useItem = 'smoke';
     } else if (enemyItems.includes('saw') && state.sawActiveTurns === 0 && state.enemyLives >= 2) {
       useItem = 'saw';
+    } else if (enemyItems.includes('bola_extra_rival') && playerBalls.length <= 3) {
+      useItem = 'bola_extra_rival';
+    } else if (enemyItems.includes('copo_sujo') && surfaces.length < 4) {
+      useItem = 'copo_sujo';
+    } else if (enemyItems.includes('pano_bar') && surfaces.some((s) => s.kind === 'beer' || s.kind === 'oil')) {
+      useItem = 'pano_bar';
+    } else if (enemyItems.includes('super_potencia') && !state.enemyMods.superPower) {
+      useItem = 'super_potencia';
+    } else if (enemyItems.includes('magnet_pulse') && state.enemyMods.magnetPull === 0) {
+      useItem = 'magnet_pulse';
     } else if (enemyItems.includes('cachaca') && !state.enemyMods.drankThisTurn) {
       useItem = 'cachaca';
     }

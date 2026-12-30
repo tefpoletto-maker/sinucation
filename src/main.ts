@@ -20,7 +20,11 @@ import {
   pointInPolygon,
   stepPhysics,
 } from './physics/billiards';
-import { Scene3DRenderer, SceneInspectableHit } from './render/scene3d';
+import {
+  Scene3DRenderer,
+  SceneInspectableHit,
+  TrickUseAnimContext,
+} from './render/scene3d';
 import {
   avatarSvg,
   ballMutationSvg,
@@ -157,9 +161,8 @@ class SinucationGame {
   private spinPopoverOpen = false;
   private walkStickX = 0;
   private walkStickY = 0;
-  private pendingStainKind: SurfaceKind = 'beer';
   private pendingStainSlotIdx = -1;
-  private pendingStainConsumed = false;
+  private lastTrickAnimCtx: TrickUseAnimContext = {};
   private chalkJokeIdx = 0;
 
   // UI elements
@@ -713,7 +716,18 @@ class SinucationGame {
     this.state.enemyMods = freshMods();
     this.state.rabbitFootReady = this.state.relics.includes('rabbit_foot');
 
-    const pool: SabotageId[] = ['bad_chalk', 'padlock', 'smoke', 'cachaca', 'saw', 'cigarette'];
+    const pool: SabotageId[] = [
+      'bad_chalk',
+      'padlock',
+      'smoke',
+      'cachaca',
+      'saw',
+      'cigarette',
+      'copo_sujo',
+      'pano_bar',
+      'super_potencia',
+      'magnet_pulse',
+    ];
     this.state.enemyItems = [];
     const itemCount = Math.min(3, this.state.stage);
     for (let i = 0; i < itemCount; i++) {
@@ -1478,57 +1492,9 @@ class SinucationGame {
       if (this.state.phase === 'selecting_stain' && e.button === 0) {
         const pt = this.scene3d.screenToTable(e.clientX, e.clientY);
         if (pt && pointInPolygon(pt[0], pt[1], this.state.tableDef.polygon)) {
-          // Check if user tapped an existing stain to wipe it clean!
-          const hitIdx = this.state.surfaces.findIndex((sz) => {
-            const nx = (pt[0] - sz.x) / (sz.rx + 8);
-            const ny = (pt[1] - sz.y) / (sz.ry + 8);
-            return nx * nx + ny * ny <= 1.0;
-          });
-          this.consumePendingStainTrickIfNeeded();
-          if (hitIdx >= 0) {
-            const old = this.state.surfaces[hitIdx];
-            this.state.surfaces.splice(hitIdx, 1);
-            this.scene3d.rebuildSurfaces(this.state.surfaces);
-            this.scene3d.spawnBurst(old.x, old.y, '#e2e8f0', 14);
-            this.spawnCallout(old.x, old.y, 'MANCHA LIMPA!', '#e2e8f0');
-            this.showToast('MANCHA REMOVIDA! TOQUE EM OUTRO PONTO P/ POR MANCHA OU CONCLUA ABAIXO', 2.4);
-            this.updateHud();
-          } else {
-            const labelMap: Record<SurfaceKind, string> = {
-              beer: 'CERVEJA',
-              oil: 'OLEO',
-              ice: 'GELO',
-              sandpaper: 'LIXA',
-            };
-            const colMap: Record<SurfaceKind, string> = {
-              beer: '#f59e0b',
-              oil: '#c084fc',
-              ice: '#22d3ee',
-              sandpaper: '#fb923c',
-            };
-            this.state.surfaces.push({
-              kind: this.pendingStainKind,
-              x: pt[0],
-              y: pt[1],
-              rx: 66,
-              ry: 40,
-              label: labelMap[this.pendingStainKind],
-            });
-            this.scene3d.rebuildSurfaces(this.state.surfaces);
-            this.scene3d.spawnBurst(pt[0], pt[1], colMap[this.pendingStainKind], 16);
-            this.spawnCallout(
-              pt[0],
-              pt[1],
-              `+${labelMap[this.pendingStainKind]}!`,
-              colMap[this.pendingStainKind]
-            );
-            this.state.phase = 'player_aim';
-            this.pendingStainSlotIdx = -1;
-            this.pendingStainConsumed = false;
-            this.updateHud();
-          }
+          this.applyRandomDirtyCupAt('player', pt[0], pt[1], this.pendingStainSlotIdx);
         } else {
-          this.showToast('TOQUE DENTRO DO PANO DA MESA PARA LIMPAR OU COLOCAR MANCHA', 1.8);
+          this.showToast('TOQUE DENTRO DO PANO DA MESA PARA VIRAR O COPO SUJO!', 1.8);
         }
         return;
       }
@@ -2066,46 +2032,88 @@ class SinucationGame {
     }
   }
 
-  private consumePendingStainTrickIfNeeded(): void {
-    if (this.pendingStainConsumed) return;
-    this.pendingStainConsumed = true;
-    sound.playSabotage('pano_mancha');
-    this.state.stats.sabotagesUsed++;
-    const idx =
-      this.pendingStainSlotIdx >= 0 &&
-      this.state.playerItems[this.pendingStainSlotIdx] === 'pano_mancha'
-        ? this.pendingStainSlotIdx
-        : this.state.playerItems.indexOf('pano_mancha');
-    if (idx >= 0) {
-      this.scene3d.triggerTrickUse3D('player', idx, 'pano_mancha');
-      this.queueTrickShowcase('player', 'use', 'pano_mancha');
-      this.state.playerItems.splice(idx, 1);
-    }
+  private buildBaseTrickAnimContext(extra: TrickUseAnimContext = {}): TrickUseAnimContext {
+    const cue = this.state.balls.find((b) => b.owner === 'cue' && !b.pocketed);
+    return {
+      cueX: cue ? cue.x : -160,
+      cueY: cue ? cue.y : 0,
+      aimAngle: this.state.aimAngle,
+      ...extra,
+    };
   }
 
-  private wipeAllTableStainsNow(): void {
-    if (this.state.surfaces.length === 0) {
-      this.showToast('O PANO JA ESTA SEM MANCHAS! TOQUE NA MESA PARA COLOCAR UMA', 1.8);
-      return;
+  private applyRandomDirtyCupAt(
+    actor: 'player' | 'enemy',
+    tx: number,
+    ty: number,
+    playerSlotIdx = -1
+  ): void {
+    const pool: SurfaceKind[] = ['beer', 'oil', 'ice', 'sandpaper'];
+    const rolled = pool[Math.floor(Math.random() * pool.length)];
+    const meta: Record<SurfaceKind, { label: string; hexStr: string; hexNum: number }> = {
+      beer: { label: 'CERVEJA', hexStr: '#f59e0b', hexNum: 0xf59e0b },
+      oil: { label: 'OLEO', hexStr: '#c084fc', hexNum: 0xc084fc },
+      ice: { label: 'GELO', hexStr: '#22d3ee', hexNum: 0x22d3ee },
+      sandpaper: { label: 'LIXA', hexStr: '#fb923c', hexNum: 0xfb923c },
+    };
+    const m = meta[rolled];
+
+    if (actor === 'player') {
+      const idx =
+        playerSlotIdx >= 0 && this.state.playerItems[playerSlotIdx] === 'copo_sujo'
+          ? playerSlotIdx
+          : this.state.playerItems.indexOf('copo_sujo');
+      sound.playSabotage('copo_sujo');
+      this.state.stats.sabotagesUsed++;
+      if (idx >= 0) {
+        this.scene3d.triggerTrickUse3D(
+          'player',
+          idx,
+          'copo_sujo',
+          this.buildBaseTrickAnimContext({
+            targetX: tx,
+            targetY: ty,
+            stainColorHex: m.hexNum,
+          })
+        );
+        this.queueTrickShowcase('player', 'use', 'copo_sujo');
+        this.state.playerItems.splice(idx, 1);
+      }
+      this.state.phase = 'player_aim';
+      this.pendingStainSlotIdx = -1;
+    } else {
+      this.lastTrickAnimCtx = this.buildBaseTrickAnimContext({
+        targetX: tx,
+        targetY: ty,
+        stainColorHex: m.hexNum,
+      });
     }
-    this.consumePendingStainTrickIfNeeded();
-    for (const sz of this.state.surfaces) {
-      this.scene3d.spawnBurst(sz.x, sz.y, '#e2e8f0', 12);
-    }
-    this.state.surfaces = [];
+
+    this.state.surfaces.push({
+      kind: rolled,
+      x: tx,
+      y: ty,
+      rx: 66,
+      ry: 40,
+      label: m.label,
+    });
     this.scene3d.rebuildSurfaces(this.state.surfaces);
-    this.showToast('PANO LIMPO! AGORA TOQUE NA MESA P/ DERRAMAR NOVA MANCHA OU CLIQUE PRONTO', 2.6);
+    this.scene3d.spawnBurst(tx, ty, m.hexStr, 18);
+    this.showToast(
+      actor === 'player'
+        ? `COPO SUJO DERRAMADO: SURGIU MANCHA ALEATORIA (${m.label})!`
+        : `${this.state.opponent.name.toUpperCase()} VIROU UM COPO SUJO NA MESA!`,
+      2.6
+    );
     this.updateHud();
   }
 
-  private finishStainSelection(cancelledIfUnused = false): void {
+  private finishStainSelection(cancelled = false): void {
     if (this.state.phase !== 'selecting_stain') return;
-    const unused = !this.pendingStainConsumed;
     this.state.phase = 'player_aim';
     this.pendingStainSlotIdx = -1;
-    this.pendingStainConsumed = false;
-    if (unused && cancelledIfUnused) {
-      this.showToast('PANO E COPO GUARDADO DE VOLTA NA BANDEJA', 1.4);
+    if (cancelled) {
+      this.showToast('COPO SUJO GUARDADO DE VOLTA NA BANDEJA', 1.4);
     }
     this.updateHud();
   }
@@ -2351,11 +2359,17 @@ class SinucationGame {
     if (decision.useItem) {
       const idx = this.state.enemyItems.indexOf(decision.useItem);
       const usedSlot = idx >= 0 ? idx : 0;
-      if (idx >= 0) this.state.enemyItems.splice(idx, 1);
-      this.scene3d.triggerTrickUse3D('enemy', usedSlot, decision.useItem);
-      this.queueTrickShowcase('enemy', 'use', decision.useItem);
-      this.applySabotageEffect('enemy', decision.useItem, decision.lockPocketId);
-      this.scene3d.triggerOpponentGesture();
+      if (this.applySabotageEffect('enemy', decision.useItem, decision.lockPocketId)) {
+        if (idx >= 0) this.state.enemyItems.splice(idx, 1);
+        this.scene3d.triggerTrickUse3D(
+          'enemy',
+          usedSlot,
+          decision.useItem,
+          this.lastTrickAnimCtx
+        );
+        this.queueTrickShowcase('enemy', 'use', decision.useItem);
+        this.scene3d.triggerOpponentGesture();
+      }
       this.updateHud();
     }
 
@@ -2396,10 +2410,18 @@ class SinucationGame {
     const myMods = actor === 'player' ? this.state.playerMods : this.state.enemyMods;
     const foeMods = actor === 'player' ? this.state.enemyMods : this.state.playerMods;
     const def = SABOTAGES[itemId];
+    this.lastTrickAnimCtx = this.buildBaseTrickAnimContext();
 
     if (itemId === 'cachaca' && myMods.drankThisTurn) {
       if (actor === 'player') {
         this.showToast('VOCE JA TOMOU UMA DOSE NESTE TURNO!', 1.8);
+      }
+      return false;
+    }
+
+    if (itemId === 'pano_bar' && this.state.surfaces.length === 0) {
+      if (actor === 'player') {
+        this.showToast('NAO HA MANCHAS NA MESA PARA LIMPAR AGORA!', 2.0);
       }
       return false;
     }
@@ -2499,6 +2521,10 @@ class SinucationGame {
       const extraBall = createBall(nextId, nextNum, targetOwner, 'classic', spot[0], spot[1]);
       this.state.balls.push(extraBall);
       this.scene3d.syncBalls(this.state.balls, false);
+      this.lastTrickAnimCtx = this.buildBaseTrickAnimContext({
+        targetX: spot[0],
+        targetY: spot[1],
+      });
       this.scene3d.spawnBurst(
         spot[0],
         spot[1],
@@ -2517,27 +2543,33 @@ class SinucationGame {
           : 'O RIVAL JOGOU +1 BOLA EXTRA PRO SEU GRUPO!',
         2.5
       );
-    } else if (itemId === 'pano_mancha') {
-      if (actor === 'enemy') {
-        const pBall = this.state.balls.find((b) => b.owner === 'player' && !b.pocketed);
-        const sx = pBall ? pBall.x * 0.55 : -40;
-        const sy = pBall ? pBall.y * 0.55 : 0;
-        this.state.surfaces.push({
-          kind: 'beer',
-          x: sx,
-          y: sy,
-          rx: 64,
-          ry: 38,
-          label: 'CERVEJA',
-        });
-        this.scene3d.rebuildSurfaces(this.state.surfaces);
-        this.scene3d.spawnBurst(sx, sy, '#f59e0b', 14);
-        this.showToast('RIVAL DERRAMOU CERVEJA NO PANO!', 2.2);
+    } else if (itemId === 'copo_sujo') {
+      const pBall = this.state.balls.find((b) => b.owner === 'player' && !b.pocketed);
+      const sx = pBall ? pBall.x * 0.55 : (Math.random() - 0.5) * 140;
+      const sy = pBall ? pBall.y * 0.55 : (Math.random() - 0.5) * 90;
+      this.applyRandomDirtyCupAt(actor, sx, sy);
+    } else if (itemId === 'pano_bar') {
+      const wipedSpots = this.state.surfaces.map((s) => [s.x, s.y] as [number, number]);
+      this.lastTrickAnimCtx = this.buildBaseTrickAnimContext({ wipedSpots });
+      for (const [wx, wy] of wipedSpots) {
+        this.scene3d.spawnBurst(wx, wy, '#f8fafc', 12);
       }
+      this.state.surfaces = [];
+      this.scene3d.rebuildSurfaces(this.state.surfaces);
+      this.showToast(
+        actor === 'player'
+          ? 'PANO DE BAR PASSADO: TODAS AS MANCHAS FORAM LIMPAS!'
+          : `${this.state.opponent.name.toUpperCase()} PASSOU O PANO E LIMPOU AS MANCHAS!`,
+        2.4
+      );
     } else if (itemId === 'padlock' && pocketId !== undefined) {
       const pk = this.state.pockets.find((p) => p.id === pocketId);
       if (pk) {
         pk.lockedTurns = 2;
+        this.lastTrickAnimCtx = this.buildBaseTrickAnimContext({
+          targetX: pk.x,
+          targetY: pk.y,
+        });
         this.scene3d.spawnBurst(pk.x, pk.y, '#94a3b8', 12);
         this.spawnCallout(pk.x, pk.y, 'TRANCADA!', '#94a3b8');
         this.showToast('CACAPA TRANCADA POR 2 TURNOS!', 2.0);
@@ -2549,10 +2581,10 @@ class SinucationGame {
   private applyPadlockToPocket(pk: PocketState): void {
     const idx = this.state.playerItems.indexOf('padlock');
     if (idx >= 0) {
-      this.scene3d.triggerTrickUse3D('player', idx, 'padlock');
+      this.applySabotageEffect('player', 'padlock', pk.id);
+      this.scene3d.triggerTrickUse3D('player', idx, 'padlock', this.lastTrickAnimCtx);
       this.queueTrickShowcase('player', 'use', 'padlock');
       this.state.playerItems.splice(idx, 1);
-      this.applySabotageEffect('player', 'padlock', pk.id);
     }
     this.state.phase = 'player_aim';
     this.updateHud();
@@ -2956,10 +2988,8 @@ class SinucationGame {
       onAction: canUseNow
         ? () => {
             this.hideInspector();
-            if (id === 'pano_mancha') {
+            if (id === 'copo_sujo') {
               this.pendingStainSlotIdx = idx;
-              this.pendingStainConsumed = false;
-              this.pendingStainKind = 'beer';
               this.state.phase = 'selecting_stain';
               this.updateHud();
               return;
@@ -2980,7 +3010,7 @@ class SinucationGame {
               return;
             }
             if (this.applySabotageEffect('player', id)) {
-              this.scene3d.triggerTrickUse3D('player', idx, id);
+              this.scene3d.triggerTrickUse3D('player', idx, id, this.lastTrickAnimCtx);
               this.queueTrickShowcase('player', 'use', id);
               this.state.playerItems.splice(idx, 1);
             }
@@ -3065,7 +3095,7 @@ class SinucationGame {
       `
       <div class="modal-card title-hub-card">
         <div>
-          <span class="logo-badge">TEFO GAMES · V0.9</span>
+          <span class="logo-badge">TEFO GAMES · V0.9.5</span>
           <h1 class="hero-logo">SINUCATION</h1>
           <p class="modal-sub" style="max-width:440px;margin:4px auto 0">
             Sinuca 3D clandestina de eliminacao tatica e mutacao de boteco. Limpe suas bolas + Bola 8 ou apague as vidas do rival na base do truque sujo.
@@ -4053,25 +4083,18 @@ class SinucationGame {
         .getElementById('btn-cancel-padlock')
         ?.addEventListener('click', () => this.cancelPocketSelection());
     } else if (s.phase === 'selecting_stain') {
-      const k = this.pendingStainKind;
       this.elActionHint.innerHTML = `
-        <button class="btn-mini" id="btn-wipe-stains" style="border-color:#e2e8f0">LIMPAR (${s.surfaces.length})</button>
-        <button class="btn-mini ${k === 'beer' ? 'active-mode' : ''}" data-stain-k="beer">CERVEJA</button>
-        <button class="btn-mini ${k === 'oil' ? 'active-mode' : ''}" data-stain-k="oil">OLEO</button>
-        <button class="btn-mini ${k === 'ice' ? 'active-mode' : ''}" data-stain-k="ice">GELO</button>
-        <span style="color:var(--amber-bright);font-weight:800;font-size:10px">TOQUE NO PANO</span>
-        <button class="btn-mini" id="btn-done-stain">${this.pendingStainConsumed ? 'PRONTO' : 'CANCELAR'}</button>
+        ${trickSvg('copo_sujo', 20)}
+        <span style="color:var(--amber-bright);font-weight:800">TOQUE NO PANO P/ VIRAR O COPO SUJO (MANCHA ALEATORIA)</span>
+        <button class="btn-mini active-mode" id="btn-spill-center">JOGAR NO MEIO</button>
+        <button class="btn-mini" id="btn-done-stain">CANCELAR</button>
       `;
       this.elActionHint.classList.add('visible');
       document
-        .getElementById('btn-wipe-stains')
-        ?.addEventListener('click', () => this.wipeAllTableStainsNow());
-      this.elActionHint.querySelectorAll<HTMLButtonElement>('[data-stain-k]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          this.pendingStainKind = btn.dataset.stainK as SurfaceKind;
-          this.updateHud();
-        });
-      });
+        .getElementById('btn-spill-center')
+        ?.addEventListener('click', () =>
+          this.applyRandomDirtyCupAt('player', -15, 0, this.pendingStainSlotIdx)
+        );
       document
         .getElementById('btn-done-stain')
         ?.addEventListener('click', () => this.finishStainSelection(true));
@@ -4175,7 +4198,7 @@ class SinucationGame {
     } else if (s.phase === 'selecting_pocket') {
       safetyHtml = `<span class="safety-tag safety-ok">ESCOLHA A CACAPA</span>`;
     } else if (s.phase === 'selecting_stain') {
-      safetyHtml = `<span class="safety-tag safety-hand">LIMPE OU TOQUE P/ MANCHA</span>`;
+      safetyHtml = `<span class="safety-tag safety-hand">ONDE VIRAR O COPO?</span>`;
     }
     slot.innerHTML = safetyHtml;
   }

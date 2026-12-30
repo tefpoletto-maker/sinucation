@@ -44,10 +44,27 @@ interface TrickPropEntry3D {
   slotPos: THREE.Vector3;
 }
 
+export interface TrickUseAnimContext {
+  targetX?: number;
+  targetY?: number;
+  cueX?: number;
+  cueY?: number;
+  aimAngle?: number;
+  stainColorHex?: number;
+  wipedSpots?: [number, number][];
+}
+
 interface TrickBurstAnim3D {
+  itemId: SabotageId;
+  actor: 'player' | 'enemy';
   root: THREE.Group;
+  prop: THREE.Group;
+  auxMeshes: THREE.Mesh[];
   start: THREE.Vector3;
   goal: THREE.Vector3;
+  ctx: TrickUseAnimContext;
+  impactDone: boolean;
+  sparkAccum: number;
   life: number;
   maxLife: number;
 }
@@ -2297,26 +2314,54 @@ export class Scene3DRenderer {
       );
       redBall.position.y = 16.5;
       g.add(stand, redBall);
-    } else if (id === 'pano_mancha') {
-      // Tilted amber beer mug + folded bar rag!
+    } else if (id === 'copo_sujo') {
+      // Tilted murky glass copo americano with mystery swirling dregs!
       const glass = new THREE.Mesh(
-        new THREE.CylinderGeometry(4.2, 3.5, 11.5, 8),
-        new THREE.MeshLambertMaterial({ color: 0xd97706 })
+        new THREE.CylinderGeometry(4.4, 3.4, 12.2, 8),
+        new THREE.MeshLambertMaterial({
+          color: 0xd97706,
+          transparent: true,
+          opacity: 0.88,
+        })
       );
-      glass.position.set(1.2, 12.2, 0);
-      glass.rotation.z = -0.22;
+      glass.position.set(0, 12.5, 0);
+      glass.rotation.z = -0.26;
       const foam = new THREE.Mesh(
-        new THREE.CylinderGeometry(4.4, 4.2, 2.8, 8),
+        new THREE.CylinderGeometry(4.6, 4.3, 2.6, 8),
         new THREE.MeshBasicMaterial({ color: 0xfef3c7 })
       );
-      foam.position.set(2.4, 17.8, 0);
-      foam.rotation.z = -0.22;
-      const rag = new THREE.Mesh(
-        new THREE.BoxGeometry(9.5, 2.2, 7.5),
+      foam.position.set(1.5, 18.2, 0);
+      foam.rotation.z = -0.26;
+      const drop = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.9, 0),
+        new THREE.MeshBasicMaterial({ color: 0xc084fc })
+      );
+      drop.position.set(4.5, 14.5, 1.2);
+      g.add(glass, foam, drop);
+    } else if (id === 'pano_bar') {
+      // Folded Brazilian white-and-blue striped bar rag!
+      const clothBase = new THREE.Mesh(
+        new THREE.BoxGeometry(11.5, 3.2, 8.8),
+        new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+      );
+      clothBase.position.set(0, 8.2, 0);
+      const stripe1 = new THREE.Mesh(
+        new THREE.BoxGeometry(11.7, 0.9, 1.6),
+        new THREE.MeshBasicMaterial({ color: 0x2563eb })
+      );
+      stripe1.position.set(0, 9.6, -2.1);
+      const stripe2 = new THREE.Mesh(
+        new THREE.BoxGeometry(11.7, 0.9, 1.6),
+        new THREE.MeshBasicMaterial({ color: 0x2563eb })
+      );
+      stripe2.position.set(0, 9.6, 2.1);
+      const foldTop = new THREE.Mesh(
+        new THREE.BoxGeometry(8.5, 2.6, 6.8),
         new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
       );
-      rag.position.set(-2.2, 7.4, 2.0);
-      g.add(rag, glass, foam);
+      foldTop.position.set(-0.6, 11.0, 0.4);
+      foldTop.rotation.y = 0.28;
+      g.add(clothBase, stripe1, stripe2, foldTop);
     } else {
       // magnet_pulse: upright Horseshoe Magnet!
       const arch = new THREE.Mesh(
@@ -2488,7 +2533,8 @@ export class Scene3DRenderer {
   public triggerTrickUse3D(
     actor: 'player' | 'enemy',
     slotIdx: number,
-    itemId: SabotageId
+    itemId: SabotageId,
+    ctx: TrickUseAnimContext = {}
   ): void {
     const isPlayer = actor === 'player';
     const slots = isPlayer ? this.playerTrickSlots : this.enemyTrickSlots;
@@ -2497,35 +2543,612 @@ export class Scene3DRenderer {
     ).clone();
 
     const auraColorStr = isPlayer ? '#22c55e' : '#ef4444';
-    this.spawnBurst(startPos.x, startPos.z, auraColorStr, 18);
+    this.spawnBurst(startPos.x, startPos.z, auraColorStr, 16);
 
     const burstRoot = new THREE.Group();
-    burstRoot.position.copy(startPos);
-    const model = this.createTrickModelGeometry(itemId);
-    burstRoot.add(model);
+    const prop = this.createTrickModelGeometry(itemId);
+    burstRoot.add(prop);
 
-    const halo = new THREE.Mesh(
-      new THREE.CylinderGeometry(10, 12, 28, 10, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: isPlayer ? 0x22c55e : 0xef4444,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.45,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-    );
-    halo.position.y = 13;
-    burstRoot.add(halo);
+    const auxMeshes: THREE.Mesh[] = [];
+    const makeRing = (hex: number, innerR = 8, outerR = 12) => {
+      const m = new THREE.Mesh(
+        new THREE.RingGeometry(innerR, outerR, 20),
+        new THREE.MeshBasicMaterial({
+          color: hex,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      m.rotation.x = -Math.PI / 2;
+      burstRoot.add(m);
+      auxMeshes.push(m);
+      return m;
+    };
+
+    const cueX = ctx.cueX ?? -160;
+    const cueY = ctx.cueY ?? 0;
+    let goal = new THREE.Vector3(0, 44, 0);
+    let maxLife = 1.25;
+
+    if (itemId === 'cigarette') {
+      goal.set(isPlayer ? -195 : 195, 36, isPlayer ? 156 : -156);
+      maxLife = 1.3;
+      // Glowing ember cherry + rising smoke puffs
+      for (let i = 0; i < 4; i++) {
+        const puff = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(5 + i * 1.6, 1),
+          new THREE.MeshBasicMaterial({
+            color: i === 0 ? 0x4ade80 : 0xd6d3d1,
+            transparent: true,
+            opacity: 0.65,
+          })
+        );
+        burstRoot.add(puff);
+        auxMeshes.push(puff);
+      }
+    } else if (itemId === 'cachaca') {
+      goal.set(cueX, 46, cueY + (isPlayer ? 42 : -42));
+      maxLife = 1.25;
+      const stream = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.6, 3.2, 34, 7),
+        new THREE.MeshBasicMaterial({
+          color: 0xf59e0b,
+          transparent: true,
+          opacity: 0.82,
+        })
+      );
+      burstRoot.add(stream);
+      auxMeshes.push(stream);
+      makeRing(0xf59e0b, 9, 14);
+    } else if (itemId === 'bad_chalk') {
+      goal.set(cueX, 22, cueY);
+      maxLife = 1.22;
+      makeRing(0xa855f7, 8, 13);
+    } else if (itemId === 'padlock') {
+      goal.set(ctx.targetX ?? 0, 14, ctx.targetY ?? -159);
+      maxLife = 1.22;
+      makeRing(0x94a3b8, 10, 16);
+    } else if (itemId === 'smoke') {
+      goal.set(0, 11, 0);
+      maxLife = 1.38;
+      for (let i = 0; i < 6; i++) {
+        const cloud = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(16 + (i % 3) * 6, 1),
+          new THREE.MeshLambertMaterial({
+            color: i % 2 === 0 ? 0x4b5563 : 0x6b7280,
+            transparent: true,
+            opacity: 0.72,
+          })
+        );
+        burstRoot.add(cloud);
+        auxMeshes.push(cloud);
+      }
+    } else if (itemId === 'saw') {
+      goal.set(0, 22, 0);
+      maxLife = 1.35;
+      makeRing(0xef4444, 14, 21);
+    } else if (itemId === 'magnet_pulse') {
+      goal.set(0, 52, 0);
+      maxLife = 1.3;
+      makeRing(0x22d3ee, 12, 17);
+      makeRing(0x38bdf8, 18, 23);
+    } else if (itemId === 'super_potencia') {
+      goal.set(cueX, 20, cueY);
+      maxLife = 1.28;
+      const pillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(9, 15, 76, 10, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0xff4500,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      burstRoot.add(pillar);
+      auxMeshes.push(pillar);
+      makeRing(0xfde047, 9, 15);
+      makeRing(0xff4500, 15, 22);
+    } else if (itemId === 'clone_branca') {
+      goal.set(cueX, 14, cueY);
+      maxLife = 1.25;
+      for (let i = 0; i < 3; i++) {
+        const orb = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(BASE_BALL_RADIUS * 0.95, 1),
+          new THREE.MeshBasicMaterial({
+            color: i === 1 ? 0xffffff : 0x67e8f9,
+            transparent: true,
+            opacity: 0.9,
+          })
+        );
+        burstRoot.add(orb);
+        auxMeshes.push(orb);
+      }
+      makeRing(0x38bdf8, 8, 13);
+    } else if (itemId === 'mao_boba') {
+      goal.set(cueX, 26, cueY);
+      maxLife = 1.2;
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(7, 13, 36, 10, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0x22d3ee,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.55,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      burstRoot.add(beam);
+      auxMeshes.push(beam);
+      makeRing(0x22d3ee, 10, 15);
+    } else if (itemId === 'passe_fantasma') {
+      goal.set(cueX, 18, cueY);
+      maxLife = 1.28;
+      const spear = new THREE.Mesh(
+        new THREE.ConeGeometry(7.5, 130, 8),
+        new THREE.MeshBasicMaterial({
+          color: 0x6ee7b7,
+          transparent: true,
+          opacity: 0.65,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      burstRoot.add(spear);
+      auxMeshes.push(spear);
+      makeRing(0x6ee7b7, 9, 14);
+    } else if (itemId === 'bola_extra_rival') {
+      goal.set(ctx.targetX ?? 45, 10, ctx.targetY ?? 0);
+      maxLife = 1.22;
+      makeRing(isPlayer ? 0xef4444 : 0x22c55e, 9, 15);
+    } else if (itemId === 'copo_sujo') {
+      goal.set(ctx.targetX ?? 0, 48, ctx.targetY ?? 0);
+      maxLife = 1.32;
+      const colHex = ctx.stainColorHex ?? 0xd97706;
+      const pour = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2, 6.2, 48, 8),
+        new THREE.MeshBasicMaterial({
+          color: colHex,
+          transparent: true,
+          opacity: 0.85,
+        })
+      );
+      burstRoot.add(pour);
+      auxMeshes.push(pour);
+      makeRing(colHex, 10, 17);
+    } else if (itemId === 'pano_bar') {
+      const firstSpot = ctx.wipedSpots?.[0] ?? [0, 0];
+      goal.set(firstSpot[0], 3.5, firstSpot[1]);
+      maxLife = 1.38;
+      makeRing(0xe2e8f0, 10, 16);
+    }
+
     this.tricksGroup.add(burstRoot);
-
     this.trickBurstAnims.push({
+      itemId,
+      actor,
       root: burstRoot,
+      prop,
+      auxMeshes,
       start: startPos,
-      goal: new THREE.Vector3(startPos.x * 0.35, 62, startPos.z * 0.25),
+      goal,
+      ctx,
+      impactDone: false,
+      sparkAccum: 0,
       life: 0,
-      maxLife: 0.82,
+      maxLife,
     });
+  }
+
+  private updateItemUseAnim(b: TrickBurstAnim3D, dt: number): void {
+    const t = Math.min(1, b.life / b.maxLife);
+    const fadeOut = t > 0.78 ? Math.max(0.05, 1 - (t - 0.78) / 0.22) : 1;
+    b.sparkAccum += dt;
+
+    // Reset root to origin so prop & auxMeshes can be placed directly in world coordinates cleanly!
+    b.root.position.set(0, 0, 0);
+    b.root.rotation.set(0, 0, 0);
+    b.root.scale.setScalar(1);
+
+    const cx = b.ctx.cueX ?? -160;
+    const cy = b.ctx.cueY ?? 0;
+
+    switch (b.itemId) {
+      case 'cigarette': {
+        const fly = Math.min(1, t / 0.34);
+        const ease = 1 - Math.pow(1 - fly, 2);
+        b.prop.position.lerpVectors(b.start, b.goal, ease);
+        b.prop.position.y += Math.sin(fly * Math.PI) * 26 + Math.sin(t * 10) * 2;
+        b.prop.rotation.set(0.35, t * 3.2, -0.45);
+        b.prop.scale.setScalar(1.85 * fadeOut);
+        for (let i = 0; i < b.auxMeshes.length; i++) {
+          const puff = b.auxMeshes[i];
+          const pt = ((t * 1.6 + i * 0.23) % 1);
+          puff.visible = t > 0.25;
+          puff.position.set(
+            b.goal.x + Math.sin(pt * 8 + i) * (8 + pt * 12),
+            b.goal.y + 10 + pt * 46,
+            b.goal.z + Math.cos(pt * 7 + i) * 8
+          );
+          puff.scale.setScalar((0.5 + pt * 1.3) * fadeOut);
+          (puff.material as THREE.MeshBasicMaterial).opacity = (1 - pt) * 0.65 * fadeOut;
+        }
+        if (!b.impactDone && t >= 0.4) {
+          b.impactDone = true;
+          this.spawnBurst(b.goal.x, b.goal.z, '#4ade80', 18);
+        }
+        break;
+      }
+
+      case 'cachaca': {
+        const fly = Math.min(1, t / 0.32);
+        b.prop.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - fly, 2));
+        const tip = t < 0.32 ? 0 : Math.min(1, (t - 0.32) / 0.36);
+        b.prop.rotation.set(0, 0.2, -tip * 2.25);
+        b.prop.scale.setScalar(2.05 * fadeOut);
+        const stream = b.auxMeshes[0];
+        const ring = b.auxMeshes[1];
+        if (stream) {
+          stream.visible = t >= 0.34 && t <= 0.84;
+          stream.position.set(cx, 22, cy);
+          stream.scale.set(1, 1, 1);
+          (stream.material as THREE.MeshBasicMaterial).opacity = 0.82 * fadeOut;
+        }
+        if (ring) {
+          ring.visible = t >= 0.38;
+          const rt = Math.max(0, (t - 0.38) / 0.62);
+          ring.position.set(cx, 1.5, cy);
+          ring.scale.setScalar(0.5 + rt * 3.4);
+          (ring.material as THREE.MeshBasicMaterial).opacity = (1 - rt) * 0.9;
+        }
+        if (t > 0.36 && t < 0.8 && b.sparkAccum > 0.08) {
+          b.sparkAccum = 0;
+          this.spawnBurst(cx, cy, '#f59e0b', 5);
+        }
+        break;
+      }
+
+      case 'bad_chalk': {
+        const fly = Math.min(1, t / 0.3);
+        b.prop.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - fly, 2));
+        if (t >= 0.3) {
+          b.prop.position.x = cx + Math.cos(t * 36) * 8;
+          b.prop.position.z = cy + Math.sin(t * 36) * 8;
+          b.prop.position.y = 16 + Math.abs(Math.sin(t * 28)) * 7;
+        }
+        b.prop.rotation.set(Math.sin(t * 30) * 0.5, t * 32, Math.cos(t * 26) * 0.5);
+        b.prop.scale.setScalar(2.15 * fadeOut);
+        const ring = b.auxMeshes[0];
+        if (ring) {
+          ring.visible = t >= 0.3;
+          ring.position.set(cx, 1.6, cy);
+          ring.scale.setScalar(0.8 + Math.sin(t * 22) * 0.35 + (t - 0.3) * 2.4);
+          (ring.material as THREE.MeshBasicMaterial).opacity = 0.8 * fadeOut;
+        }
+        if (t > 0.32 && b.sparkAccum > 0.07) {
+          b.sparkAccum = 0;
+          this.spawnBurst(cx, cy, '#a855f7', 5);
+        }
+        break;
+      }
+
+      case 'padlock': {
+        const slamT = Math.min(1, t / 0.56);
+        b.prop.position.lerpVectors(b.start, b.goal, slamT);
+        b.prop.position.y += Math.sin(slamT * Math.PI) * 95;
+        if (t > 0.56) {
+          const settle = (t - 0.56) / 0.44;
+          b.prop.position.copy(b.goal);
+          b.prop.position.y += Math.abs(Math.sin(settle * Math.PI * 2)) * (1 - settle) * 14;
+        }
+        b.prop.rotation.set(0, (1 - slamT) * 4.5, 0);
+        b.prop.scale.setScalar(2.25 * fadeOut);
+        const ring = b.auxMeshes[0];
+        if (ring) {
+          ring.visible = t >= 0.55;
+          const rt = Math.max(0, (t - 0.55) / 0.45);
+          ring.position.set(b.goal.x, 2.0, b.goal.z);
+          ring.scale.setScalar(0.6 + rt * 3.6);
+          (ring.material as THREE.MeshBasicMaterial).opacity = (1 - rt) * 0.95;
+        }
+        if (!b.impactDone && t >= 0.56) {
+          b.impactDone = true;
+          this.addShake(4.2, false);
+          this.spawnBurst(b.goal.x, b.goal.z, '#cbd5e1', 20);
+        }
+        break;
+      }
+
+      case 'smoke': {
+        const toss = Math.min(1, t / 0.42);
+        b.prop.position.lerpVectors(b.start, b.goal, toss);
+        b.prop.position.y += Math.sin(toss * Math.PI) * 65;
+        b.prop.rotation.set(toss * 10, t * 14, toss * 6);
+        b.prop.scale.setScalar(1.85 * fadeOut);
+        for (let i = 0; i < b.auxMeshes.length; i++) {
+          const cl = b.auxMeshes[i];
+          cl.visible = t >= 0.38;
+          const ct = Math.max(0, (t - 0.38) / 0.62);
+          const ang = (i / b.auxMeshes.length) * Math.PI * 2 + ct * 0.9;
+          const rad = ct * (75 + (i % 2) * 45);
+          cl.position.set(
+            Math.cos(ang) * rad,
+            14 + ct * 22 + (i % 3) * 6,
+            Math.sin(ang) * rad * 0.65
+          );
+          cl.scale.setScalar((0.35 + ct * 2.1) * fadeOut);
+          (cl.material as THREE.MeshLambertMaterial).opacity = (1 - ct * 0.65) * 0.75 * fadeOut;
+        }
+        if (!b.impactDone && t >= 0.42) {
+          b.impactDone = true;
+          this.spawnBurst(0, 0, '#9ca3af', 22);
+        }
+        break;
+      }
+
+      case 'saw': {
+        const sweep = -225 + t * 450;
+        b.prop.position.set(sweep, 22 + Math.sin(t * 18) * 3, 0);
+        b.prop.rotation.set(0, Math.PI / 2, -t * 42);
+        b.prop.scale.setScalar(2.65 * fadeOut);
+        const ring = b.auxMeshes[0];
+        if (ring) {
+          ring.position.set(sweep, 1.5, 0);
+          ring.scale.setScalar(1.3 + Math.sin(t * 25) * 0.3);
+          (ring.material as THREE.MeshBasicMaterial).opacity = 0.85 * fadeOut;
+        }
+        if (b.sparkAccum > 0.045) {
+          b.sparkAccum = 0;
+          this.spawnBurst(sweep, (Math.random() - 0.5) * 24, '#ef4444', 6);
+        }
+        break;
+      }
+
+      case 'magnet_pulse': {
+        const fly = Math.min(1, t / 0.28);
+        b.prop.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - fly, 2));
+        b.prop.position.y += Math.sin(t * 12) * 5;
+        b.prop.rotation.set(0.25, t * 11, 0);
+        b.prop.scale.setScalar(2.3 * fadeOut);
+        for (let i = 0; i < b.auxMeshes.length; i++) {
+          const ring = b.auxMeshes[i];
+          const phase = ((t * 1.8 + i * 0.48) % 1);
+          ring.position.set(0, 1.8, 0);
+          ring.scale.setScalar(0.6 + phase * 11.5);
+          (ring.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.8 * fadeOut;
+        }
+        break;
+      }
+
+      case 'super_potencia': {
+        const slam = Math.min(1, t / 0.45);
+        b.prop.position.lerpVectors(
+          b.start,
+          new THREE.Vector3(cx, 62, cy),
+          Math.min(1, t / 0.26)
+        );
+        if (t >= 0.26) {
+          const drop = Math.min(1, (t - 0.26) / 0.2);
+          b.prop.position.set(cx, THREE.MathUtils.lerp(68, 18, drop * drop), cy);
+        }
+        b.prop.rotation.set(0, t * 18, 0);
+        b.prop.scale.setScalar((1.7 + slam * 0.7) * fadeOut);
+
+        const pillar = b.auxMeshes[0];
+        if (pillar) {
+          pillar.visible = t >= 0.42;
+          const pt = Math.max(0, (t - 0.42) / 0.58);
+          pillar.position.set(cx, 38, cy);
+          pillar.scale.set(0.7 + pt * 1.8, 1 + pt * 0.6, 0.7 + pt * 1.8);
+          (pillar.material as THREE.MeshBasicMaterial).opacity = (1 - pt) * 0.82;
+        }
+        for (let r = 1; r <= 2; r++) {
+          const ring = b.auxMeshes[r];
+          if (ring) {
+            ring.visible = t >= 0.42;
+            const rt = Math.max(0, (t - 0.42) / 0.58);
+            ring.position.set(cx, 1.6, cy);
+            ring.scale.setScalar(0.5 + rt * (r === 1 ? 3.8 : 6.2));
+            (ring.material as THREE.MeshBasicMaterial).opacity = (1 - rt) * 0.92;
+          }
+        }
+        if (!b.impactDone && t >= 0.44) {
+          b.impactDone = true;
+          this.addShake(6.5, true);
+          this.spawnBurst(cx, cy, '#fde047', 22);
+        }
+        break;
+      }
+
+      case 'clone_branca': {
+        b.prop.visible = t < 0.35;
+        b.prop.position.lerpVectors(b.start, b.goal, Math.min(1, t / 0.32));
+        b.prop.scale.setScalar(1.7);
+        const baseAng = b.ctx.aimAngle ?? 0;
+        for (let i = 0; i < 3; i++) {
+          const orb = b.auxMeshes[i];
+          if (!orb) continue;
+          orb.visible = t >= 0.25;
+          if (t < 0.62) {
+            const spinT = (t - 0.25) / 0.37;
+            const ang = spinT * Math.PI * 4 + (i * Math.PI * 2) / 3;
+            const rad = (1 - spinT * 0.6) * 28;
+            orb.position.set(cx + Math.cos(ang) * rad, 11, cy + Math.sin(ang) * rad);
+          } else {
+            const fanT = (t - 0.62) / 0.38;
+            const fanAng = baseAng + (i - 1) * 0.28;
+            const dist = fanT * 46;
+            orb.position.set(cx + Math.cos(fanAng) * dist, 9, cy + Math.sin(fanAng) * dist);
+          }
+          orb.scale.setScalar(fadeOut);
+        }
+        const ring = b.auxMeshes[3];
+        if (ring) {
+          ring.position.set(cx, 1.5, cy);
+          ring.scale.setScalar(0.7 + t * 3.5);
+          (ring.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.9;
+        }
+        break;
+      }
+
+      case 'mao_boba': {
+        const fly = Math.min(1, t / 0.3);
+        b.prop.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - fly, 2));
+        if (t >= 0.3) {
+          const wig = (t - 0.3) * 14;
+          b.prop.position.x = cx + Math.sin(wig) * 18;
+          b.prop.position.z = cy + Math.sin(wig * 2) * 9;
+          b.prop.position.y = 26 + Math.cos(wig) * 4;
+        }
+        b.prop.rotation.y = t * 8;
+        b.prop.scale.setScalar(2.0 * fadeOut);
+        const beam = b.auxMeshes[0];
+        const ring = b.auxMeshes[1];
+        if (beam) {
+          beam.position.set(b.prop.position.x, 15, b.prop.position.z);
+          (beam.material as THREE.MeshBasicMaterial).opacity = 0.55 * fadeOut;
+        }
+        if (ring) {
+          ring.position.set(b.prop.position.x, 1.4, b.prop.position.z);
+          ring.scale.setScalar(1.1 + Math.sin(t * 20) * 0.25);
+          (ring.material as THREE.MeshBasicMaterial).opacity = 0.85 * fadeOut;
+        }
+        break;
+      }
+
+      case 'passe_fantasma': {
+        const fly = Math.min(1, t / 0.28);
+        b.prop.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - fly, 2));
+        b.prop.rotation.set(0, t * 20, 0);
+        b.prop.scale.setScalar(2.15 * fadeOut);
+        const ang = b.ctx.aimAngle ?? 0;
+        const spear = b.auxMeshes[0];
+        const ring = b.auxMeshes[1];
+        if (spear) {
+          spear.visible = t >= 0.28;
+          const st = Math.max(0, (t - 0.28) / 0.72);
+          const dist = 35 + st * 145;
+          spear.position.set(cx + Math.cos(ang) * dist, 10, cy + Math.sin(ang) * dist);
+          spear.rotation.set(0, -ang, -Math.PI / 2);
+          (spear.material as THREE.MeshBasicMaterial).opacity = (1 - st * 0.7) * 0.75 * fadeOut;
+        }
+        if (ring) {
+          ring.position.set(cx, 1.6, cy);
+          ring.scale.setScalar(0.8 + t * 2.8);
+          (ring.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.9;
+        }
+        break;
+      }
+
+      case 'bola_extra_rival': {
+        const dropT = Math.min(1, t / 0.52);
+        const gx = b.goal.x;
+        const gz = b.goal.z;
+        if (t <= 0.52) {
+          b.prop.position.set(
+            THREE.MathUtils.lerp(b.start.x, gx, dropT),
+            THREE.MathUtils.lerp(185, 10, dropT * dropT),
+            THREE.MathUtils.lerp(b.start.z, gz, dropT)
+          );
+        } else {
+          const bnc = (t - 0.52) / 0.48;
+          b.prop.position.set(
+            gx,
+            10 + Math.abs(Math.sin(bnc * Math.PI * 2)) * (1 - bnc) * 24,
+            gz
+          );
+        }
+        b.prop.rotation.set(t * 10, t * 14, 0);
+        b.prop.scale.setScalar(1.95 * fadeOut);
+        const ring = b.auxMeshes[0];
+        if (ring) {
+          ring.visible = t >= 0.5;
+          const rt = Math.max(0, (t - 0.5) / 0.5);
+          ring.position.set(gx, 1.8, gz);
+          ring.scale.setScalar(0.6 + rt * 4.0);
+          (ring.material as THREE.MeshBasicMaterial).opacity = (1 - rt) * 0.95;
+        }
+        if (!b.impactDone && t >= 0.52) {
+          b.impactDone = true;
+          this.addShake(5.0, false);
+        }
+        break;
+      }
+
+      case 'copo_sujo': {
+        const gx = b.goal.x;
+        const gz = b.goal.z;
+        const fly = Math.min(1, t / 0.32);
+        b.prop.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - fly, 2));
+        const tilt = t < 0.3 ? 0 : Math.min(1, (t - 0.3) / 0.32);
+        b.prop.rotation.set(0, t * 2.2, -0.26 - tilt * 2.25);
+        b.prop.scale.setScalar(2.25 * fadeOut);
+        const pour = b.auxMeshes[0];
+        const ring = b.auxMeshes[1];
+        if (pour) {
+          pour.visible = t >= 0.34 && t <= 0.86;
+          pour.position.set(gx, 24, gz);
+          const pulseW = 0.85 + Math.sin(t * 35) * 0.22;
+          pour.scale.set(pulseW, 1, pulseW);
+          (pour.material as THREE.MeshBasicMaterial).opacity = 0.84 * fadeOut;
+        }
+        if (ring) {
+          ring.visible = t >= 0.4;
+          const rt = Math.max(0, (t - 0.4) / 0.6);
+          ring.position.set(gx, 1.4, gz);
+          ring.scale.setScalar(0.4 + rt * 4.4);
+          (ring.material as THREE.MeshBasicMaterial).opacity = (1 - rt) * 0.9;
+        }
+        if (t > 0.38 && t < 0.84 && b.sparkAccum > 0.07) {
+          b.sparkAccum = 0;
+          const hexStr = `#${(b.ctx.stainColorHex ?? 0xd97706).toString(16).padStart(6, '0')}`;
+          this.spawnBurst(gx, gz, hexStr, 6);
+        }
+        break;
+      }
+
+      case 'pano_bar': {
+        const spots =
+          b.ctx.wipedSpots && b.ctx.wipedSpots.length > 0
+            ? b.ctx.wipedSpots
+            : [[0, 0] as [number, number]];
+        const segCount = spots.length;
+        const scaled = t * segCount;
+        const idx = Math.min(segCount - 1, Math.floor(scaled));
+        const localT = scaled - idx;
+        const [sx, sz] = spots[idx];
+        const prevX = idx === 0 ? b.start.x : spots[idx - 1][0];
+        const prevZ = idx === 0 ? b.start.z : spots[idx - 1][1];
+        const travel = Math.min(1, localT / 0.35);
+        const baseX = THREE.MathUtils.lerp(prevX, sx, travel);
+        const baseZ = THREE.MathUtils.lerp(prevZ, sz, travel);
+        const scrubAng = t * 38;
+        const scrubR = localT > 0.3 ? 18 : 5;
+        const rx = baseX + Math.cos(scrubAng) * scrubR;
+        const rz = baseZ + Math.sin(scrubAng * 1.4) * scrubR * 0.7;
+
+        b.prop.position.set(rx, 2.2, rz);
+        b.prop.rotation.set(0, scrubAng * 0.35, 0);
+        b.prop.scale.set(2.8 * fadeOut, 1.2 * fadeOut, 2.8 * fadeOut);
+
+        const ring = b.auxMeshes[0];
+        if (ring) {
+          ring.position.set(rx, 1.3, rz);
+          ring.scale.setScalar((1.1 + Math.sin(t * 26) * 0.3) * fadeOut);
+          (ring.material as THREE.MeshBasicMaterial).opacity = 0.7 * fadeOut;
+        }
+        if (b.sparkAccum > 0.055) {
+          b.sparkAccum = 0;
+          this.spawnBurst(rx, rz, '#f8fafc', 5);
+        }
+        break;
+      }
+    }
   }
 
   public findTrickPropAtScreen(
@@ -2570,33 +3193,42 @@ export class Scene3DRenderer {
 
     const isBlood = sz.label.toUpperCase().includes('SANGUE');
     const fillCol = isBlood
-      ? 'rgba(153, 27, 27, 0.72)'
+      ? 'rgba(153, 22, 22, 0.82)'
       : sz.kind === 'beer'
-      ? 'rgba(217, 119, 6, 0.56)'
+      ? 'rgba(234, 154, 14, 0.70)'
       : sz.kind === 'ice'
-      ? 'rgba(103, 232, 249, 0.52)'
+      ? 'rgba(56, 224, 248, 0.60)'
       : sz.kind === 'sandpaper'
-      ? 'rgba(120, 53, 15, 0.76)'
-      : 'rgba(30, 27, 75, 0.68)';
+      ? 'rgba(165, 68, 22, 0.84)'
+      : 'rgba(22, 18, 46, 0.88)';
 
     const rimCol = isBlood
-      ? '#fca5a5'
+      ? '#f87171'
       : sz.kind === 'beer'
-      ? '#fde68a'
+      ? '#fef08a'
       : sz.kind === 'ice'
-      ? '#cffafe'
+      ? '#ecfeff'
       : sz.kind === 'sandpaper'
       ? '#fdba74'
-      : '#a5b4fc';
+      : '#c084fc';
 
+    // Distinct silhouette per surface type (NO printed text labels: identified visually by color/pattern or via inspector!)
     ctx.fillStyle = fillCol;
     ctx.beginPath();
-    for (let i = 0; i <= 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      const wob =
-        sz.kind === 'sandpaper'
-          ? 52
-          : 48 + Math.sin(a * 3 + sz.x * 0.1) * 5 + Math.cos(a * 5 + sz.y * 0.1) * 3.5;
+    const steps = sz.kind === 'ice' ? 14 : 28;
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      let wob = 50;
+      if (sz.kind === 'sandpaper') {
+        wob = 53 + (i % 2 === 0 ? 1.5 : -1.5);
+      } else if (sz.kind === 'ice') {
+        wob = 47 + ((i * 7) % 3) * 4.5;
+      } else {
+        wob =
+          48 +
+          Math.sin(a * 3 + sz.x * 0.08) * 6.5 +
+          Math.cos(a * 5 + sz.y * 0.08) * 4.2;
+      }
       const px = 64 + Math.cos(a) * wob;
       const py = 64 + Math.sin(a) * wob;
       if (i === 0) ctx.moveTo(px, py);
@@ -2606,26 +3238,73 @@ export class Scene3DRenderer {
     ctx.fill();
 
     ctx.strokeStyle = rimCol;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash(sz.kind === 'sandpaper' ? [6, 4] : []);
+    ctx.lineWidth = sz.kind === 'sandpaper' ? 3.0 : 2.4;
+    ctx.setLineDash(sz.kind === 'sandpaper' ? [7, 4] : []);
     ctx.stroke();
+    ctx.setLineDash([]);
 
-    if (sz.kind === 'sandpaper') {
-      ctx.fillStyle = 'rgba(255, 220, 170, 0.25)';
-      for (let g = 0; g < 90; g++) {
-        const ang = Math.random() * Math.PI * 2;
-        const rad = Math.random() * 44;
-        ctx.fillRect(64 + Math.cos(ang) * rad, 64 + Math.sin(ang) * rad, 2, 2);
+    if (isBlood) {
+      ctx.fillStyle = 'rgba(80, 8, 8, 0.55)';
+      ctx.beginPath();
+      ctx.arc(60, 66, 24, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (sz.kind === 'beer') {
+      // Golden liquid sheen + white beer-foam bubbles along rim
+      ctx.strokeStyle = 'rgba(254, 249, 195, 0.52)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(58, 56, 28, -2.3, -0.6);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 251, 235, 0.78)';
+      for (let b = 0; b < 18; b++) {
+        const ba = (b / 18) * Math.PI * 2 + 0.3;
+        const br = 36 + (b % 3) * 4;
+        ctx.beginPath();
+        ctx.arc(64 + Math.cos(ba) * br, 64 + Math.sin(ba) * br, 1.8 + (b % 2), 0, Math.PI * 2);
+        ctx.fill();
       }
+    } else if (sz.kind === 'ice') {
+      // Crystalline frost sheen & white fracture veins
+      ctx.fillStyle = 'rgba(236, 254, 255, 0.28)';
+      ctx.beginPath();
+      ctx.arc(56, 54, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(34, 48);
+      ctx.lineTo(62, 63);
+      ctx.lineTo(92, 46);
+      ctx.moveTo(62, 63);
+      ctx.lineTo(74, 94);
+      ctx.moveTo(48, 84);
+      ctx.lineTo(62, 63);
+      ctx.stroke();
+    } else if (sz.kind === 'sandpaper') {
+      // Coarse light & dark abrasive grit speckles
+      for (let g = 0; g < 130; g++) {
+        const ang = (g * 2.39996) % (Math.PI * 2);
+        const rad = Math.sqrt(g / 130) * 45;
+        ctx.fillStyle = g % 3 === 0 ? 'rgba(45, 18, 6, 0.55)' : 'rgba(255, 224, 178, 0.42)';
+        ctx.fillRect(64 + Math.cos(ang) * rad, 64 + Math.sin(ang) * rad, 2.3, 2.3);
+      }
+    } else if (sz.kind === 'oil') {
+      // Iridescent violet & teal motor-oil rainbow slick swirls
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.arc(62, 62, 24, 0.2, 2.5);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(45, 212, 191, 0.45)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(66, 65, 15, 2.6, 5.4);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(233, 213, 255, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(50, 48, 10, 4, -0.5, 0, Math.PI * 2);
+      ctx.fill();
     }
-
-    ctx.fillStyle = 'rgba(10, 12, 11, 0.68)';
-    ctx.fillRect(16, 51, 96, 26);
-    ctx.fillStyle = rimCol;
-    ctx.font = 'bold 14px monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(sz.label.toUpperCase().slice(0, 9), 64, 64);
 
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -3498,15 +4177,11 @@ export class Scene3DRenderer {
     for (let i = this.trickBurstAnims.length - 1; i >= 0; i--) {
       const b = this.trickBurstAnims[i];
       b.life += dt;
-      const t = Math.min(1, b.life / b.maxLife);
-      if (t >= 1) {
+      if (b.life >= b.maxLife) {
         this.disposeTrickRoot(b.root);
         this.trickBurstAnims.splice(i, 1);
       } else {
-        b.root.position.lerpVectors(b.start, b.goal, 1 - Math.pow(1 - t, 2));
-        b.root.rotation.y += dt * 11.5;
-        const sc = t < 0.65 ? 1 + t * 0.75 : Math.max(0.1, (1 - t) / 0.35) * 1.48;
-        b.root.scale.setScalar(sc);
+        this.updateItemUseAnim(b, dt);
       }
     }
 

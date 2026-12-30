@@ -305,11 +305,23 @@ export function trickSvg(id: SabotageId, size = 34): string {
       <path d="M28 7V13M25 10H31" stroke="#fde047" stroke-width="2" stroke-linecap="round"/>
     </svg>`;
   }
-  if (id === 'pano_mancha') {
+  if (id === 'copo_sujo') {
     return `<svg ${s}>
-      <ellipse cx="20" cy="26" rx="12" ry="6.5" fill="#d97706" stroke="#fde047" stroke-width="1.5"/>
-      <path d="M8 14L19 7L28 13L17 20Z" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
-      <circle cx="28" cy="22" r="2.5" fill="#f59e0b"/>
+      <g transform="rotate(38 17 15)">
+        <polygon points="10,6 22,6 20,24 12,24" fill="rgba(254,243,199,0.28)" stroke="#fde68a" stroke-width="1.7"/>
+        <polygon points="11.4,12 20.6,12 19.4,22.8 12.6,22.8" fill="#d97706"/>
+      </g>
+      <ellipse cx="23" cy="30" rx="10" ry="4.5" fill="#d97706" stroke="#c084fc" stroke-width="1.4"/>
+      <circle cx="25" cy="23" r="2.2" fill="#22d3ee"/>
+      <circle cx="20" cy="25" r="2" fill="#f59e0b"/>
+      <circle cx="29" cy="26" r="1.8" fill="#c084fc"/>
+    </svg>`;
+  }
+  if (id === 'pano_bar') {
+    return `<svg ${s}>
+      <path d="M6 21L18 10L32 18L20 30Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M9.5 23L21.5 12M15.5 26.8L27.5 15.8" stroke="#3b82f6" stroke-width="2" stroke-linecap="round"/>
+      <path d="M10 8V13M7.5 10.5H12.5M29 6V10M27 8H31" stroke="#fde047" stroke-width="1.8" stroke-linecap="round"/>
     </svg>`;
   }
   return `<svg ${s}>

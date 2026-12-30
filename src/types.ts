@@ -145,7 +145,8 @@ export type SabotageId =
   | 'mao_boba'
   | 'passe_fantasma'
   | 'bola_extra_rival'
-  | 'pano_mancha';
+  | 'copo_sujo'
+  | 'pano_bar';
 
 export interface SabotageDef {
   id: SabotageId;
