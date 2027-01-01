@@ -281,7 +281,7 @@ export const SABOTAGES: Record<SabotageId, SabotageDef> = {
     price: 5,
     color: '#dc2626',
     icon: 'SER',
-    desc: 'Luz vermelha por 2 turnos completos: qualquer falta na mesa arranca 2 Vidas.',
+    desc: 'Luz vermelha por 2 turnos: faltas arrancam 2 Vidas, o ronco intimida a mira do rival e falta dele paga +$2.',
   },
   magnet_pulse: {
     id: 'magnet_pulse',

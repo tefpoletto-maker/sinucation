@@ -2614,7 +2614,7 @@ class SinucationGame {
       myMods.extraJitter += 0.01;
       this.showToast('DOSE DE CACHACA: +38% FORCA', 1.8);
     } else if (itemId === 'bad_chalk') {
-      foeMods.extraJitter += 0.115;
+      foeMods.extraJitter += 0.135;
       this.showToast(
         actor === 'player'
           ? 'GIZ BATIZADO NO TACO DO RIVAL!'
@@ -2631,8 +2631,11 @@ class SinucationGame {
       );
     } else if (itemId === 'saw') {
       this.state.sawActiveTurns = 2;
+      if (actor === 'player') {
+        foeMods.extraJitter += 0.045;
+      }
       this.scene3d.addShake(6, true);
-      this.showToast('SERRA DE FERRO ATIVA: FALTAS E POLVORA CUSTAM 2 VIDAS!', 2.5);
+      this.showToast('SERRA DE FERRO ATIVA: FALTAS CUSTAM 2 VIDAS E INTIMIDAM O RIVAL!', 2.5);
     } else if (itemId === 'magnet_pulse') {
       myMods.magnetPull += 1.0;
       this.showToast('IMA ATIVO: CACAPAS PUXAM SUAS BOLAS NESTA TACADA!', 2.0);
@@ -3008,6 +3011,11 @@ class SinucationGame {
     // 4. Apply Foul Life Damage
     if (committedFoul && !eightPocketed) {
       let dmg = damageUnit;
+      if (shooter === 'enemy' && this.state.sawActiveTurns > 0) {
+        this.state.cash += 2;
+        sound.playCoinClink();
+        this.spawnCallout(0, 0, '+$2 (SANGUE DA SERRA)!', '#facc15');
+      }
       if (shooter === 'enemy' && this.state.relics.includes('rusty_nails')) {
         if (rep.cueScratched) dmg += 1;
         this.state.cash += 2;
@@ -3284,30 +3292,44 @@ class SinucationGame {
     this.elModal.classList.toggle('title-hub-bg', mode === 'title-hub');
     this.elModal.classList.add('visible');
 
-    // Smooth 1-finger local-Y touch scroll inside .modal-card even when #app.force-landscape is rotated 90deg!
+    // Smooth 1-finger local-Y & horizontal strip touch scroll inside .modal-card even when #app.force-landscape is rotated 90deg!
     const cardEl = this.elModal.querySelector<HTMLElement>('.modal-card');
     if (cardEl) {
       let scrollPid: number | null = null;
+      let horizStrip: HTMLElement | null = null;
+      let lastLocalX = 0;
       let lastLocalY = 0;
       let movedPx = 0;
       cardEl.addEventListener('pointerdown', (e) => {
         if (e.pointerType !== 'touch' || !this.scene3d.forcedLandscape) return;
         scrollPid = e.pointerId;
-        lastLocalY = this.scene3d.clientToLocal(e.clientX, e.clientY).y;
+        const loc = this.scene3d.clientToLocal(e.clientX, e.clientY);
+        lastLocalX = loc.x;
+        lastLocalY = loc.y;
+        horizStrip = (e.target as HTMLElement).closest('.campaign-stepper, .tab-bar');
         movedPx = 0;
       });
       cardEl.addEventListener('pointermove', (e) => {
         if (e.pointerId !== scrollPid || !this.scene3d.forcedLandscape) return;
-        const curY = this.scene3d.clientToLocal(e.clientX, e.clientY).y;
-        const dy = curY - lastLocalY;
-        lastLocalY = curY;
-        movedPx += Math.abs(dy);
+        const loc = this.scene3d.clientToLocal(e.clientX, e.clientY);
+        const dx = loc.x - lastLocalX;
+        const dy = loc.y - lastLocalY;
+        lastLocalX = loc.x;
+        lastLocalY = loc.y;
+        movedPx += Math.hypot(dx, dy);
         if (movedPx > 4) {
-          cardEl.scrollTop -= dy;
+          if (horizStrip && Math.abs(dx) > Math.abs(dy)) {
+            horizStrip.scrollLeft -= dx;
+          } else {
+            cardEl.scrollTop -= dy;
+          }
         }
       });
       const endScroll = (e: PointerEvent) => {
-        if (e.pointerId === scrollPid) scrollPid = null;
+        if (e.pointerId === scrollPid) {
+          scrollPid = null;
+          horizStrip = null;
+        }
       };
       cardEl.addEventListener('pointerup', endScroll);
       cardEl.addEventListener('pointercancel', endScroll);
@@ -3366,7 +3388,7 @@ class SinucationGame {
       `
       <div class="modal-card title-hub-card">
         <div>
-          <span class="logo-badge">TEFO GAMES · V1.0</span>
+          <span class="logo-badge">TEFO GAMES · V1.1</span>
           <h1 class="hero-logo">SINUCATION</h1>
           <p class="modal-sub" style="max-width:440px;margin:4px auto 0">
             Sinuca 3D clandestina de eliminacao tatica e mutacao de boteco. Limpe suas bolas + Bola 8 ou apague as vidas do rival na base do truque sujo.
@@ -4429,17 +4451,35 @@ class SinucationGame {
 
     const eBalls = s.balls.filter((b) => b.owner === 'enemy');
     const eActive = eBalls.filter((b) => !b.pocketed);
+    const enemyTricksBadges =
+      s.enemyItems.length > 0
+        ? s.enemyItems
+            .map(
+              (tId, idx) =>
+                `<span class="enemy-trick-mini" data-enemy-trick="${idx}" title="Truque do Rival: ${SABOTAGES[tId].name}">${trickSvg(tId, 14)}</span>`
+            )
+            .join('')
+        : '';
     if (eBalls.length > 0 && eActive.length === 0) {
-      this.elEnemyRack.innerHTML = `<span class="rack-8-pill">${ballMutationSvg('classic', 13, 'eight')} RIVAL NA 8!</span>`;
+      this.elEnemyRack.innerHTML = `${enemyTricksBadges}<span class="rack-8-pill">${ballMutationSvg('classic', 13, 'eight')} RIVAL NA 8!</span>`;
     } else {
-      this.elEnemyRack.innerHTML = eBalls
+      const rackHtml = eBalls
         .map((b) => {
           if (b.pocketed) return `<span class="rack-socket"></span>`;
           const tag = BALL_MUTATIONS[b.mutation].shortTag || '';
           return `<span class="rack-socket filled-e" title="${BALL_MUTATIONS[b.mutation].name}">${tag}</span>`;
         })
         .join('');
+      this.elEnemyRack.innerHTML = `${enemyTricksBadges}${rackHtml}`;
     }
+    this.elEnemyRack.querySelectorAll<HTMLElement>('[data-enemy-trick]').forEach((el) => {
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const idx = Number(el.dataset.enemyTrick);
+        const itemId = this.state.enemyItems[idx];
+        if (itemId) this.inspectEnemyTrickOnRail(itemId);
+      });
+    });
 
     const sawWarn = s.sawActiveTurns > 0 ? '[SERRA 2X] ' : '';
     this.elSpeech.textContent = `${sawWarn}${s.opponentSpeech}`;

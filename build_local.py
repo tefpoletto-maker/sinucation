@@ -1,6 +1,9 @@
 import os
 import subprocess
 import sys
+import verify_diretrizes
+
+verify_diretrizes.run_checks()
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ESBUILD = os.path.join(ROOT, ".build_tools", "esbuild", "package", "esbuild.exe")

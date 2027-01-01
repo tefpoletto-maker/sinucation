@@ -4351,8 +4351,12 @@ export class Scene3DRenderer {
       (state.phase === 'player_aim' ||
         state.phase === 'enemy_thinking' ||
         state.phase === 'title');
+    const isEnemyTelegraph =
+      cueBall !== undefined && state.phase === 'enemy_thinking';
     const showAim =
-      cueBall !== undefined && state.phase === 'player_aim' && !state.playerMods.blindSmoke;
+      cueBall !== undefined &&
+      ((state.phase === 'player_aim' && !state.playerMods.blindSmoke) ||
+        isEnemyTelegraph);
 
     this.cueGroup.visible = showCue;
     this.aimGroup.visible = showAim;
@@ -4376,7 +4380,10 @@ export class Scene3DRenderer {
       (this.cueStickMesh.material as THREE.MeshLambertMaterial).color.set(stickHex);
       (this.cueTipMesh.material as THREE.MeshBasicMaterial).color.set(tipHex);
 
-      const pullback = 11 + state.pullPower * 86;
+      const enemyPullAnim = isEnemyTelegraph
+        ? 0.24 + Math.sin(this.elapsed * 5.2) * 0.14
+        : state.pullPower;
+      const pullback = 11 + enemyPullAnim * 86;
       const cosA = Math.cos(state.aimAngle);
       const sinA = Math.sin(state.aimAngle);
 
@@ -4419,74 +4426,113 @@ export class Scene3DRenderer {
       }
 
       if (this.aimGroup.visible) {
-        const hasGlassEye = state.relics.includes('glass_eye');
-        const mult = hasGlassEye ? 1.75 : 1.0;
-        const maxGuide = cueDef.guideLength * mult;
-        const preview = computeAimPreview(
-          cueBall,
-          state.aimAngle,
-          state.balls,
-          state.tableDef,
-          maxGuide,
-          cueDef.postGuideLength * mult,
-          state.spinTop * cueDef.spinMult,
-          state.spinSide * cueDef.spinMult,
-          state.pockets,
-          state.surfaces,
-          cueDef.cueMassMult,
-          state.pullPower,
-          state.playerMods.ghostCuePass
-        );
+        if (isEnemyTelegraph) {
+          // Slay-the-Spire / 8-Ball-Pool Rival Intent Telegraph: pulsing crimson aim ray showing rival's intended line!
+          const telePreview = computeAimPreview(
+            cueBall,
+            state.aimAngle,
+            state.balls,
+            state.tableDef,
+            265,
+            0,
+            0,
+            0,
+            state.pockets,
+            state.surfaces,
+            1.0,
+            0.6
+          );
+          const pulseRed = Math.sin(this.elapsed * 14) > 0 ? 0xff4d4d : 0xb91c1c;
+          this.aimLineMat.color.setHex(pulseRed);
+          (this.ghostRing.material as THREE.MeshBasicMaterial).color.setHex(0xef4444);
 
-        const playerBallsLeft = state.balls.some((b) => b.owner === 'player' && !b.pocketed);
-        const legalTargetOwner = playerBallsLeft ? 'player' : 'eight';
-        const isBreakLegal =
-          state.isBreakShot &&
-          preview.hitBall !== null &&
-          preview.hitBall.owner !== 'eight';
-        const isLegalHit =
-          !preview.hitSpikeHazard &&
-          preview.hitBall !== null &&
-          (isBreakLegal ||
-            preview.hitBall.owner === legalTargetOwner ||
-            preview.hitBall.mutation === 'ghost');
+          const aimPos = this.aimLine.geometry.attributes.position as THREE.BufferAttribute;
+          const pts = telePreview.curvePoints;
+          const count = Math.min(MAX_AIM_VERTS, pts.length);
+          for (let idx = 0; idx < MAX_AIM_VERTS; idx++) {
+            const pt = pts[Math.min(count - 1, idx)];
+            aimPos.setXYZ(idx, pt[0], cueBall.radius, pt[1]);
+          }
+          this.aimLine.geometry.setDrawRange(0, count);
+          aimPos.needsUpdate = true;
 
-        const lineColor = isLegalHit ? 0xfde047 : 0xef4444;
-        this.aimLineMat.color.setHex(lineColor);
-        (this.ghostRing.material as THREE.MeshBasicMaterial).color.setHex(lineColor);
+          const withinTele = telePreview.impactDist <= 266.5;
+          this.ghostRing.visible = withinTele;
+          if (withinTele) {
+            this.ghostRing.position.set(telePreview.cueEndX, 1.2, telePreview.cueEndY);
+          }
+          this.targetLine.visible = false;
+          this.cueDeflectLine.visible = false;
+        } else {
+          const hasGlassEye = state.relics.includes('glass_eye');
+          const mult = hasGlassEye ? 1.75 : 1.0;
+          const maxGuide = cueDef.guideLength * mult;
+          const preview = computeAimPreview(
+            cueBall,
+            state.aimAngle,
+            state.balls,
+            state.tableDef,
+            maxGuide,
+            cueDef.postGuideLength * mult,
+            state.spinTop * cueDef.spinMult,
+            state.spinSide * cueDef.spinMult,
+            state.pockets,
+            state.surfaces,
+            cueDef.cueMassMult,
+            state.pullPower,
+            state.playerMods.ghostCuePass
+          );
 
-        // Update curved multi-vertex aim line (clipped visually to maxGuide!)
-        const aimPos = this.aimLine.geometry.attributes.position as THREE.BufferAttribute;
-        const pts = preview.curvePoints;
-        const count = Math.min(MAX_AIM_VERTS, pts.length);
-        for (let idx = 0; idx < MAX_AIM_VERTS; idx++) {
-          const pt = pts[Math.min(count - 1, idx)];
-          aimPos.setXYZ(idx, pt[0], cueBall.radius, pt[1]);
-        }
-        this.aimLine.geometry.setDrawRange(0, count);
-        aimPos.needsUpdate = true;
+          const playerBallsLeft = state.balls.some((b) => b.owner === 'player' && !b.pocketed);
+          const legalTargetOwner = playerBallsLeft ? 'player' : 'eight';
+          const isBreakLegal =
+            state.isBreakShot &&
+            preview.hitBall !== null &&
+            preview.hitBall.owner !== 'eight';
+          const isLegalHit =
+            !preview.hitSpikeHazard &&
+            preview.hitBall !== null &&
+            (isBreakLegal ||
+              preview.hitBall.owner === legalTargetOwner ||
+              preview.hitBall.mutation === 'ghost');
 
-        // Only reveal impact ghost ring & post-impact vectors if contact is within cue's guide range!
-        const withinGuide = preview.impactDist <= maxGuide + 1.5;
-        this.ghostRing.visible = withinGuide;
-        if (withinGuide) {
-          this.ghostRing.position.set(preview.cueEndX, 1.2, preview.cueEndY);
-        }
+          const lineColor = isLegalHit ? 0xfde047 : 0xef4444;
+          this.aimLineMat.color.setHex(lineColor);
+          (this.ghostRing.material as THREE.MeshBasicMaterial).color.setHex(lineColor);
 
-        const showPostVectors = withinGuide && preview.hitBall !== null;
-        this.targetLine.visible = showPostVectors;
-        this.cueDeflectLine.visible = showPostVectors;
-        if (showPostVectors && preview.hitBall) {
-          const tPos = this.targetLine.geometry.attributes.position as THREE.BufferAttribute;
-          tPos.setXYZ(0, preview.hitBall.x, preview.hitBall.radius, preview.hitBall.y);
-          tPos.setXYZ(1, preview.targetEndX, preview.hitBall.radius, preview.targetEndY);
-          tPos.needsUpdate = true;
+          // Update curved multi-vertex aim line (clipped visually to maxGuide!)
+          const aimPos = this.aimLine.geometry.attributes.position as THREE.BufferAttribute;
+          const pts = preview.curvePoints;
+          const count = Math.min(MAX_AIM_VERTS, pts.length);
+          for (let idx = 0; idx < MAX_AIM_VERTS; idx++) {
+            const pt = pts[Math.min(count - 1, idx)];
+            aimPos.setXYZ(idx, pt[0], cueBall.radius, pt[1]);
+          }
+          this.aimLine.geometry.setDrawRange(0, count);
+          aimPos.needsUpdate = true;
 
-          this.cueDeflectMat.color.setHex(preview.cueScratchRisk ? 0xef4444 : 0x38bdf8);
-          const dPos = this.cueDeflectLine.geometry.attributes.position as THREE.BufferAttribute;
-          dPos.setXYZ(0, preview.cueEndX, cueBall.radius, preview.cueEndY);
-          dPos.setXYZ(1, preview.cueDeflectX, cueBall.radius, preview.cueDeflectY);
-          dPos.needsUpdate = true;
+          // Only reveal impact ghost ring & post-impact vectors if contact is within cue's guide range!
+          const withinGuide = preview.impactDist <= maxGuide + 1.5;
+          this.ghostRing.visible = withinGuide;
+          if (withinGuide) {
+            this.ghostRing.position.set(preview.cueEndX, 1.2, preview.cueEndY);
+          }
+
+          const showPostVectors = withinGuide && preview.hitBall !== null;
+          this.targetLine.visible = showPostVectors;
+          this.cueDeflectLine.visible = showPostVectors;
+          if (showPostVectors && preview.hitBall) {
+            const tPos = this.targetLine.geometry.attributes.position as THREE.BufferAttribute;
+            tPos.setXYZ(0, preview.hitBall.x, preview.hitBall.radius, preview.hitBall.y);
+            tPos.setXYZ(1, preview.targetEndX, preview.hitBall.radius, preview.targetEndY);
+            tPos.needsUpdate = true;
+
+            this.cueDeflectMat.color.setHex(preview.cueScratchRisk ? 0xef4444 : 0x38bdf8);
+            const dPos = this.cueDeflectLine.geometry.attributes.position as THREE.BufferAttribute;
+            dPos.setXYZ(0, preview.cueEndX, cueBall.radius, preview.cueEndY);
+            dPos.setXYZ(1, preview.cueDeflectX, cueBall.radius, preview.cueDeflectY);
+            dPos.needsUpdate = true;
+          }
         }
       }
     }
