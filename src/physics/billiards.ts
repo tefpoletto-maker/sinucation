@@ -858,7 +858,7 @@ function stepPhysicsSub(
           if (a.owner === 'cue') applyCueSpinAndThrow(a, b, nx, ny);
           if (b.owner === 'cue') applyCueSpinAndThrow(b, a, -nx, -ny);
 
-          if (relVn > 80) {
+          if (relVn > 75) {
             if (
               a.mutation === 'parasite' &&
               !a.parasiteUsed &&
@@ -866,7 +866,6 @@ function stepPhysicsSub(
               b.owner !== 'eight' &&
               b.owner !== a.owner
             ) {
-              b.owner = a.owner;
               a.parasiteUsed = true;
               report.parasitesConverted++;
               report.convertedBallIds.push(b.id);
@@ -878,7 +877,6 @@ function stepPhysicsSub(
               a.owner !== 'eight' &&
               a.owner !== b.owner
             ) {
-              a.owner = b.owner;
               b.parasiteUsed = true;
               report.parasitesConverted++;
               report.convertedBallIds.push(a.id);

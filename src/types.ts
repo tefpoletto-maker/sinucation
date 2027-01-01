@@ -273,6 +273,7 @@ export interface CosmeticsProfile {
 
 export interface PersistentProfile {
   muted: boolean;
+  fastSim: boolean;
   runsPlayed: number;
   campaignsWon: number;
   totalTablesWon: number;
@@ -319,6 +320,7 @@ export interface RunState {
   opponentSpeech: string;
   shopOffers: ShopOffer[];
   rerollCost: number;
+  maxLifeBought?: boolean;
   tableChoices: TableDef[];
   stats: {
     tablesWon: number;

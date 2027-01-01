@@ -12,7 +12,7 @@ import tempfile
 OWNER = "tefpoletto-maker"
 REPO = "sinucation"
 FULL_REPO = f"{OWNER}/{REPO}"
-REPO_DESC = "Sinucation: Roguelike 3D de sinuca mutante e boteco brasileiro (Tefo Games v0.8)"
+REPO_DESC = "Sinucation: Roguelike 3D de sinuca mutante e boteco brasileiro (Tefo Games v1.0)"
 HOMEPAGE_URL = f"https://{OWNER}.github.io/{REPO}/"
 
 GH_CMD = os.path.expanduser(
@@ -147,7 +147,7 @@ def main() -> None:
     commit_msg = (
         sys.argv[1]
         if len(sys.argv) > 1
-        else "Publica Sinucation v0.8 (codigo completo e build web mobile/desktop)"
+        else "Publica Sinucation v1.0 (codigo completo e build web mobile/desktop)"
     )
 
     ensure_repo()

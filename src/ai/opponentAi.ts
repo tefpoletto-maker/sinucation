@@ -129,7 +129,7 @@ export function chooseEnemyTurn(state: RunState): AiTurnDecision {
       useItem = 'smoke';
     } else if (enemyItems.includes('saw') && state.sawActiveTurns === 0 && state.enemyLives >= 2) {
       useItem = 'saw';
-    } else if (enemyItems.includes('bola_extra_rival') && playerBalls.length <= 3) {
+    } else if (enemyItems.includes('bola_extra_rival') && playerBalls.length < 6 && playerBalls.length <= 3) {
       useItem = 'bola_extra_rival';
     } else if (enemyItems.includes('copo_sujo') && surfaces.length < 4) {
       useItem = 'copo_sujo';
@@ -445,8 +445,13 @@ export function chooseEnemyTurn(state: RunState): AiTurnDecision {
     (useItem === 'cigarette' ? 0 : state.enemyMods.extraJitter) +
     (useItem === 'cachaca' ? 0.015 : 0);
 
-  const carameloGrowlMult =
-    state.playerLives <= 1 && state.relics.includes('caramelo_collar') ? 1.65 : 1.0;
+  const carameloGrowlMult = state.relics.includes('caramelo_collar')
+    ? state.playerLives <= 1
+      ? 1.65
+      : state.playerLives === 2
+      ? 1.3
+      : 1.0
+    : 1.0;
 
   const smokePenalty = effSmoke ? 0.068 : 0;
   const totalErr = (opponent.aimErrorRad + effJitter + smokePenalty) * carameloGrowlMult;

@@ -32,6 +32,11 @@ export type UiIconName =
   | 'fullscreen'
   | 'bag_balls'
   | 'arrow_right'
+  | 'chevron_left'
+  | 'chevron_right'
+  | 'star'
+  | 'bolt_speed'
+  | 'camera_more'
   | 'close';
 
 export function uiIcon(name: UiIconName, size = 16): string {
@@ -97,6 +102,16 @@ export function uiIcon(name: UiIconName, size = 16): string {
       return `<svg ${s}><circle cx="12" cy="7.5" r="4" fill="#22c55e" stroke="#052e16" stroke-width="1.4"/><circle cx="7.8" cy="15.2" r="4" fill="#eab308" stroke="#422006" stroke-width="1.4"/><circle cx="16.2" cy="15.2" r="4" fill="#f8fafc" stroke="#1e293b" stroke-width="1.4"/></svg>`;
     case 'arrow_right':
       return `<svg ${s}><path d="M5 12H19M13 6L19 12L13 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    case 'chevron_left':
+      return `<svg ${s}><path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    case 'chevron_right':
+      return `<svg ${s}><path d="M9 5L16 12L9 19" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    case 'star':
+      return `<svg ${s}><polygon points="12,2.5 14.9,8.5 21.5,9.4 16.7,14 17.9,20.6 12,17.4 6.1,20.6 7.3,14 2.5,9.4 9.1,8.5" fill="currentColor"/></svg>`;
+    case 'bolt_speed':
+      return `<svg ${s}><polygon points="4,5 13,12 4,19" fill="currentColor"/><polygon points="12,5 21,12 12,19" fill="currentColor"/></svg>`;
+    case 'camera_more':
+      return `<svg ${s}><rect x="3" y="6" width="13" height="12" rx="2" stroke="currentColor" stroke-width="2"/><circle cx="9.5" cy="12" r="2.6" fill="currentColor"/><path d="M19.5 8.5V15.5M16 12H23" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>`;
     case 'close':
       return `<svg ${s}><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
   }
