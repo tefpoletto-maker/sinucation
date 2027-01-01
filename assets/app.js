@@ -25241,17 +25241,17 @@ var LOADOUTS = [
   {
     id: "esquina",
     name: "Malandro de Esquina",
-    subtitle: "Equilibrado: Taco de Boteco, Chumbo + Ouro, Copo Sujo, Pano de Bar, Mao Boba e Cigarro.",
-    cash: 5,
+    subtitle: "Equilibrado: Taco de Boteco, Chumbo + Ouro + Imantada, Copo Sujo, Mao Boba e Cigarro.",
+    cash: 6,
     cue: "bar",
-    deck: ["classic", "classic", "classic", "lead", "gold"],
-    items: ["copo_sujo", "pano_bar", "mao_boba", "cigarette"]
+    deck: ["classic", "classic", "lead", "gold", "magnet"],
+    items: ["copo_sujo", "mao_boba", "cigarette"]
   },
   {
     id: "quebrador",
     name: "Quebrador de Mesa",
     subtitle: "Brutal: Marreta de Chumbo, Polvora + Borracha, Coice Sobrenatural, Branca Tripla e Serra.",
-    cash: 4,
+    cash: 5,
     cue: "sledge",
     deck: ["classic", "classic", "lead", "explosive", "rubber"],
     items: ["super_potencia", "clone_branca", "saw"]
@@ -25259,7 +25259,7 @@ var LOADOUTS = [
   {
     id: "rato_efeito",
     name: "Rato de Sinuca",
-    subtitle: "Tatico: Taco Curvo (2.25x efeito), Fantasma + Imantada, Passe Fantasma, Bola Clandestina e Cadeado.",
+    subtitle: "Tatico: Taco Curvo (2.25x efeito), Fantasma + Imantada + Vampira, Passe Fantasma, Bola Clandestina e Cadeado.",
     cash: 5,
     cue: "masse",
     deck: ["classic", "classic", "ghost", "magnet", "vampire"],
@@ -25284,8 +25284,9 @@ var BALL_MUTATIONS = {
     colorTint: "#64748b",
     mass: 2.45,
     radiusScale: 1.18,
+    restitutionBonus: 1.04,
     price: 4,
-    desc: "Pesada e maior. Atropela aglomerados e quebra tabuas com facilidade."
+    desc: "Pesada e maior. Atropela aglomerados, arromba tabuas e paga +$1 (+$2 se quebrar tabua)."
   },
   explosive: {
     id: "explosive",
@@ -25294,8 +25295,8 @@ var BALL_MUTATIONS = {
     colorTint: "#dc2626",
     mass: 1.05,
     radiusScale: 1,
-    price: 6,
-    desc: "Ao cair em qualquer cacapa, explode vizinhas e tira 1 Vida do oponente."
+    price: 7,
+    desc: "Unica no saco: ao cair na cacapa, explode vizinhas e tira 1 Vida direta do rival."
   },
   ghost: {
     id: "ghost",
@@ -25305,7 +25306,7 @@ var BALL_MUTATIONS = {
     mass: 0.85,
     radiusScale: 0.96,
     price: 5,
-    desc: "Eterea: atravessa bolas do adversario sem colidir e anula falta de contato."
+    desc: "Eterea: atravessa bolas do adversario sem colidir, flutua sobre manchas e anula falta."
   },
   magnet: {
     id: "magnet",
@@ -25324,8 +25325,8 @@ var BALL_MUTATIONS = {
     colorTint: "#c084fc",
     mass: 1,
     radiusScale: 1,
-    price: 7,
-    desc: "No primeiro choque firme com bola do rival, converte ela para o seu grupo."
+    price: 6,
+    desc: "Unica: ao chocar firme em bola rival (ou cair), rouba +$2, cria +1 bola pro rival e entorta a mira dele."
   },
   gold: {
     id: "gold",
@@ -25342,10 +25343,10 @@ var BALL_MUTATIONS = {
     name: "Bola de Vidro",
     shortTag: "V",
     colorTint: "#e0f2fe",
-    mass: 0.68,
-    radiusScale: 0.92,
-    price: 6,
-    desc: "Veloz e leve. Encacapa-la concede 1 Sabotagem aleatoria na hora."
+    mass: 0.74,
+    radiusScale: 0.96,
+    price: 5,
+    desc: "Veloz e cristalina. Encacapa-la concede 1 Truque aleatorio na hora (ou +$2 se bandeja cheia)."
   },
   rubber: {
     id: "rubber",
@@ -25354,9 +25355,9 @@ var BALL_MUTATIONS = {
     colorTint: "#fb923c",
     mass: 0.88,
     radiusScale: 1,
-    restitutionBonus: 1.32,
-    price: 5,
-    desc: "Quica 32% mais forte em tabelas e bolas, criando tabelas duplas faceis."
+    restitutionBonus: 1.36,
+    price: 4,
+    desc: "Quica 36% mais forte em tabelas e paga +$2 extras se encacapada apos tabela."
   },
   vampire: {
     id: "vampire",
@@ -25365,8 +25366,8 @@ var BALL_MUTATIONS = {
     colorTint: "#9f1239",
     mass: 1.05,
     radiusScale: 1,
-    price: 7,
-    desc: "Se encacapada apos bater em pelo menos 1 tabela, cura +1 Vida Fisica sua."
+    price: 6,
+    desc: "Ao ser encacapada por voce, cura +1 Vida Fisica na hora (ou paga +$2 se vida cheia)."
   }
 };
 var CUES = {
@@ -25378,8 +25379,8 @@ var CUES = {
     tipColor: "#3b82f6",
     powerMult: 1,
     cueMassMult: 1,
-    guideLength: 340,
-    postGuideLength: 105,
+    guideLength: 350,
+    postGuideLength: 115,
     spinMult: 1,
     jitter: 3e-3,
     price: 0,
@@ -25391,14 +25392,14 @@ var CUES = {
     shortName: "MARRETA",
     color: "#4b5563",
     tipColor: "#ef4444",
-    powerMult: 1.34,
+    powerMult: 1.32,
     cueMassMult: 1.75,
-    guideLength: 240,
-    postGuideLength: 70,
-    spinMult: 0.78,
-    jitter: 0.011,
+    guideLength: 340,
+    postGuideLength: 112,
+    spinMult: 0.92,
+    jitter: 35e-4,
     price: 6,
-    desc: "Impacto brutal (+34% forca e branca pesada). Arromba tabuas com facilidade."
+    desc: "Impacto brutal (+32% forca e branca pesada firme). Arromba tabuas e espalha cachos sem desviar."
   },
   sniper: {
     id: "sniper",
@@ -25407,12 +25408,12 @@ var CUES = {
     color: "#cbd5e1",
     tipColor: "#22c55e",
     powerMult: 0.92,
-    cueMassMult: 1,
-    guideLength: 580,
-    postGuideLength: 235,
-    spinMult: 1.15,
+    cueMassMult: 0.98,
+    guideLength: 545,
+    postGuideLength: 220,
+    spinMult: 1.12,
     jitter: 0,
-    price: 7,
+    price: 8,
     desc: "Precisao cirurgica zero desvio e linha longa de desvio da branca e alvo."
   },
   masse: {
@@ -25421,14 +25422,14 @@ var CUES = {
     shortName: "CURVO",
     color: "#7c2d12",
     tipColor: "#c084fc",
-    powerMult: 0.96,
-    cueMassMult: 0.95,
-    guideLength: 345,
-    postGuideLength: 130,
+    powerMult: 0.98,
+    cueMassMult: 0.96,
+    guideLength: 385,
+    postGuideLength: 150,
     spinMult: 2.25,
-    jitter: 4e-3,
+    jitter: 2e-3,
     price: 7,
-    desc: "Multiplica spin e curva (2.25x) com arco de mira visivel para fugir de sinuca."
+    desc: "Multiplica spin e curva (2.25x) com arco de mira longo para escapar de sinuca."
   },
   sawed: {
     id: "sawed",
@@ -25436,15 +25437,15 @@ var CUES = {
     shortName: "SERRADO",
     color: "#292524",
     tipColor: "#f59e0b",
-    powerMult: 1.2,
-    cueMassMult: 1.2,
-    guideLength: 270,
-    postGuideLength: 82,
-    spinMult: 0.9,
-    jitter: 0.014,
+    powerMult: 1.22,
+    cueMassMult: 1.25,
+    guideLength: 335,
+    postGuideLength: 115,
+    spinMult: 0.98,
+    jitter: 5e-3,
     shotgunPulse: true,
-    price: 8,
-    desc: "Dispara onda de choque curta na saida, espalhando bolas coladas."
+    price: 7,
+    desc: "Dispara onda de choque ampla (96u) na saida, abrindo bolas coladas ao redor."
   }
 };
 var SABOTAGES = {
@@ -25500,7 +25501,7 @@ var SABOTAGES = {
     price: 5,
     color: "#dc2626",
     icon: "SER",
-    desc: "Luz vermelha por 2 turnos: qualquer falta ou bola polvora arranca 2 Vidas."
+    desc: "Luz vermelha por 2 turnos completos: qualquer falta na mesa arranca 2 Vidas."
   },
   magnet_pulse: {
     id: "magnet_pulse",
@@ -25554,7 +25555,7 @@ var SABOTAGES = {
     price: 5,
     color: "#ef4444",
     icon: "+1B",
-    desc: "Joga mais uma bola vermelha na mesa para o adversario ter que encacapar."
+    desc: "Joga mais uma bola vermelha na mesa pro adversario ter que limpar (limite 6 ativas)."
   },
   copo_sujo: {
     id: "copo_sujo",
@@ -25563,7 +25564,7 @@ var SABOTAGES = {
     price: 3,
     color: "#eab308",
     icon: "COP",
-    desc: "Toque no pano para virar o copo e espalhar uma mancha aleatoria (Cerveja, Oleo, Gelo ou Lixa)!"
+    desc: "Toque no pano para espalhar mancha aleatoria (Cerveja, Oleo, Gelo ou Lixa) e desconcentrar o rival!"
   },
   pano_bar: {
     id: "pano_bar",
@@ -25572,7 +25573,7 @@ var SABOTAGES = {
     price: 3,
     color: "#e2e8f0",
     icon: "PAN",
-    desc: "Passa o pano no feltro e limpa todas as manchas da mesa na hora."
+    desc: "Passa o pano, limpa todas as manchas da mesa e lustra as cacapas nesta tacada."
   }
 };
 var RELICS = {
@@ -25595,10 +25596,10 @@ var RELICS = {
   rusty_nails: {
     id: "rusty_nails",
     name: "Pregos na Cacapa",
-    price: 8,
+    price: 6,
     color: "#ef4444",
     icon: "PREG",
-    desc: "Quando o rival derruba a bola branca, ele perde +1 Vida extra."
+    desc: "Qualquer falta do rival te paga +$2, e se ele derrubar a branca perde +1 Vida extra."
   },
   gold_tooth: {
     id: "gold_tooth",
@@ -25614,23 +25615,23 @@ var RELICS = {
     price: 6,
     color: "#fb923c",
     icon: "MOLA",
-    desc: "Tabelas devolvem +22% de impulso extra durante as suas tacadas."
+    desc: "Tabelas devolvem +24% de impulso nas suas tacadas e pagam +$1 em bolas de tabela."
   },
   dry_powder: {
     id: "dry_powder",
     name: "Polvora Seca",
-    price: 7,
+    price: 6,
     color: "#f43f5e",
     icon: "POLV",
-    desc: "Encacapar 2 ou mais bolas suas no mesmo tiro gera 1 Sabotagem gratis."
+    desc: "Encacapar no estouro inicial, derrubar 2+ bolas ou explodir/quebrar tabua da +$2 e 1 Truque."
   },
   caramelo_collar: {
     id: "caramelo_collar",
     name: "Coleira do Caramelo",
-    price: 7,
+    price: 6,
     color: "#d97706",
     icon: "CAO",
-    desc: "Com 1 Vida restante, o Caramelo rosna (erro do rival +65%) e ativa ima leve."
+    desc: "Com 2 Vidas ou menos, o Caramelo rosna pro rival (+30% a +65% erro) e ativa ima nas suas bolas."
   },
   chalk_line: {
     id: "chalk_line",
@@ -25638,7 +25639,7 @@ var RELICS = {
     price: 7,
     color: "#60a5fa",
     icon: "TAB",
-    desc: "Encacapar bola sua apos tabela paga +$2 e tem 45% de chance de dar Sabotagem."
+    desc: "Encacapar bola sua apos tabela paga +$2 e tem 45% de chance de dar Truque."
   }
 };
 var rectPoly = (w, h) => {
@@ -25861,10 +25862,10 @@ var OPPONENTS = [
     name: "Ze Ficha",
     title: "Frequentador do Porao",
     maxLives: 3,
-    aimErrorRad: 0.052,
-    bankSkill: 0.25,
+    aimErrorRad: 0.062,
+    bankSkill: 0.22,
     spinSkill: 0.15,
-    sabotageChance: 0.28,
+    sabotageChance: 0.24,
     rewardCash: 7,
     eyeColor: "#fde047",
     bodyColor: "#3f3f46",
@@ -25878,10 +25879,10 @@ var OPPONENTS = [
     name: "Magrao do Giz",
     title: "Malandro de Beco",
     maxLives: 3,
-    aimErrorRad: 0.031,
-    bankSkill: 0.55,
-    spinSkill: 0.48,
-    sabotageChance: 0.55,
+    aimErrorRad: 0.04,
+    bankSkill: 0.5,
+    spinSkill: 0.45,
+    sabotageChance: 0.48,
     rewardCash: 9,
     eyeColor: "#60a5fa",
     bodyColor: "#1e293b",
@@ -25895,10 +25896,10 @@ var OPPONENTS = [
     name: "Caolho da Serra",
     title: "Cobrador Clandestino",
     maxLives: 4,
-    aimErrorRad: 0.018,
-    bankSkill: 0.8,
-    spinSkill: 0.75,
-    sabotageChance: 0.75,
+    aimErrorRad: 0.025,
+    bankSkill: 0.72,
+    spinSkill: 0.68,
+    sabotageChance: 0.68,
     rewardCash: 12,
     eyeColor: "#f97316",
     bodyColor: "#292524",
@@ -25912,10 +25913,10 @@ var OPPONENTS = [
     name: "O Crupie do Abismo",
     title: "Dono da Mesa Final",
     maxLives: 4,
-    aimErrorRad: 0.011,
-    bankSkill: 0.95,
-    spinSkill: 0.9,
-    sabotageChance: 0.9,
+    aimErrorRad: 0.015,
+    bankSkill: 0.88,
+    spinSkill: 0.85,
+    sabotageChance: 0.82,
     rewardCash: 20,
     eyeColor: "#ef4444",
     bodyColor: "#180d10",
@@ -26889,15 +26890,13 @@ function stepPhysicsSub(dt, balls, table, pockets, surfaces, shooterBallOwner, m
           };
           if (a.owner === "cue") applyCueSpinAndThrow(a, b, nx, ny);
           if (b.owner === "cue") applyCueSpinAndThrow(b, a, -nx, -ny);
-          if (relVn > 80) {
+          if (relVn > 75) {
             if (a.mutation === "parasite" && !a.parasiteUsed && b.owner !== "cue" && b.owner !== "eight" && b.owner !== a.owner) {
-              b.owner = a.owner;
               a.parasiteUsed = true;
               report.parasitesConverted++;
               report.convertedBallIds.push(b.id);
               cb?.onParasite?.(b.x, b.y, b.id);
             } else if (b.mutation === "parasite" && !b.parasiteUsed && a.owner !== "cue" && a.owner !== "eight" && a.owner !== b.owner) {
-              a.owner = b.owner;
               b.parasiteUsed = true;
               report.parasitesConverted++;
               report.convertedBallIds.push(a.id);
@@ -27362,7 +27361,7 @@ function chooseEnemyTurn(state) {
       useItem = "smoke";
     } else if (enemyItems.includes("saw") && state.sawActiveTurns === 0 && state.enemyLives >= 2) {
       useItem = "saw";
-    } else if (enemyItems.includes("bola_extra_rival") && playerBalls.length <= 3) {
+    } else if (enemyItems.includes("bola_extra_rival") && playerBalls.length < 6 && playerBalls.length <= 3) {
       useItem = "bola_extra_rival";
     } else if (enemyItems.includes("copo_sujo") && surfaces.length < 4) {
       useItem = "copo_sujo";
@@ -27631,7 +27630,7 @@ function chooseEnemyTurn(state) {
   }
   const effSmoke = useItem === "cigarette" ? false : state.enemyMods.blindSmoke;
   const effJitter = (useItem === "cigarette" ? 0 : state.enemyMods.extraJitter) + (useItem === "cachaca" ? 0.015 : 0);
-  const carameloGrowlMult = state.playerLives <= 1 && state.relics.includes("caramelo_collar") ? 1.65 : 1;
+  const carameloGrowlMult = state.relics.includes("caramelo_collar") ? state.playerLives <= 1 ? 1.65 : state.playerLives === 2 ? 1.3 : 1 : 1;
   const smokePenalty = effSmoke ? 0.068 : 0;
   const totalErr = (opponent.aimErrorRad + effJitter + smokePenalty) * carameloGrowlMult;
   const errOffset = (Math.random() + Math.random() - 1) * totalErr;
@@ -34994,6 +34993,16 @@ function uiIcon(name, size = 16) {
       return `<svg ${s}><circle cx="12" cy="7.5" r="4" fill="#22c55e" stroke="#052e16" stroke-width="1.4"/><circle cx="7.8" cy="15.2" r="4" fill="#eab308" stroke="#422006" stroke-width="1.4"/><circle cx="16.2" cy="15.2" r="4" fill="#f8fafc" stroke="#1e293b" stroke-width="1.4"/></svg>`;
     case "arrow_right":
       return `<svg ${s}><path d="M5 12H19M13 6L19 12L13 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    case "chevron_left":
+      return `<svg ${s}><path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    case "chevron_right":
+      return `<svg ${s}><path d="M9 5L16 12L9 19" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    case "star":
+      return `<svg ${s}><polygon points="12,2.5 14.9,8.5 21.5,9.4 16.7,14 17.9,20.6 12,17.4 6.1,20.6 7.3,14 2.5,9.4 9.1,8.5" fill="currentColor"/></svg>`;
+    case "bolt_speed":
+      return `<svg ${s}><polygon points="4,5 13,12 4,19" fill="currentColor"/><polygon points="12,5 21,12 12,19" fill="currentColor"/></svg>`;
+    case "camera_more":
+      return `<svg ${s}><rect x="3" y="6" width="13" height="12" rx="2" stroke="currentColor" stroke-width="2"/><circle cx="9.5" cy="12" r="2.6" fill="currentColor"/><path d="M19.5 8.5V15.5M16 12H23" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>`;
     case "close":
       return `<svg ${s}><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
   }
@@ -35221,8 +35230,10 @@ function relicSvg(id, size = 28) {
 
 // src/main.ts
 var PROFILE_STORAGE_KEY = "sinucation_profile_v1";
+var RUN_SAVE_STORAGE_KEY = "sinucation_active_run_v1";
 var defaultProfile = () => ({
   muted: false,
+  fastSim: false,
   runsPlayed: 0,
   campaignsWon: 0,
   totalTablesWon: 0,
@@ -35259,6 +35270,40 @@ var savePersistentProfile = (prof) => {
   } catch {
   }
 };
+var saveActiveRun = (run) => {
+  try {
+    if (run.phase === "title" || run.phase === "victory" || run.phase === "gameover") {
+      return;
+    }
+    const snapshot = {
+      ...run,
+      phase: run.phase === "shop" || run.phase === "table_select" ? run.phase : "player_aim",
+      turn: "player",
+      pullPower: 0
+    };
+    window.localStorage.setItem(RUN_SAVE_STORAGE_KEY, JSON.stringify(snapshot));
+  } catch {
+  }
+};
+var clearActiveRun = () => {
+  try {
+    window.localStorage.removeItem(RUN_SAVE_STORAGE_KEY);
+  } catch {
+  }
+};
+var loadActiveRun = () => {
+  try {
+    const raw = window.localStorage.getItem(RUN_SAVE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.stage !== "number" || !parsed.tableDef || !parsed.opponent || !Array.isArray(parsed.balls) || !Array.isArray(parsed.playerDeck) || parsed.playerLives <= 0) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+};
 var freshMods = () => ({
   powerMult: 1,
   extraJitter: 0,
@@ -35292,6 +35337,7 @@ var SinucationGame = class {
   spaceChargeDir = 1;
   touchCamMode = false;
   spinPopoverOpen = false;
+  camPopoverOpen = false;
   walkStickX = 0;
   walkStickY = 0;
   pendingStainSlotIdx = -1;
@@ -35314,6 +35360,7 @@ var SinucationGame = class {
   elEnemyName = document.getElementById("hud-enemy-name");
   elCash = document.getElementById("hud-cash");
   elSpeech = document.getElementById("speech-box");
+  elActiveModsStrip = document.getElementById("active-mods-strip");
   elToastStack = document.getElementById("toast-stack");
   elTrickShowcase = document.getElementById("trick-showcase");
   elActionHint = document.getElementById("action-hint-bar");
@@ -35321,6 +35368,9 @@ var SinucationGame = class {
   elBtnSnap45 = document.getElementById("btn-snap-45");
   elBtnSnapCue = document.getElementById("btn-snap-cue");
   elBtnSnapTop = document.getElementById("btn-snap-top");
+  elBtnCamMore = document.getElementById("btn-cam-more");
+  elCamPopover = document.getElementById("cam-popover");
+  elBtnCamClose = document.getElementById("btn-cam-close");
   elBtnSnapWest = document.getElementById("btn-snap-west");
   elBtnSnapNorth = document.getElementById("btn-snap-north");
   elBtnSnapEast = document.getElementById("btn-snap-east");
@@ -35328,6 +35378,7 @@ var SinucationGame = class {
   elBtnSnapBar = document.getElementById("btn-snap-bar");
   elBtnOrbitRight = document.getElementById("btn-orbit-right");
   elBtnCue = document.getElementById("btn-cue");
+  elBtnSpeed = document.getElementById("btn-speed");
   elBtnFullscreen = document.getElementById("btn-fullscreen");
   elBtnSound = document.getElementById("btn-sound");
   elBtnHelp = document.getElementById("btn-help");
@@ -35377,6 +35428,7 @@ var SinucationGame = class {
   initStaticControlIcons() {
     this.elPlayerAvatar.innerHTML = avatarSvg("player", 34);
     this.syncSoundButtonIcon();
+    this.syncSpeedButton();
     this.elBtnFullscreen.innerHTML = uiIcon("fullscreen", 16);
     this.elBtnHelp.innerHTML = uiIcon("book", 17);
     this.elBtnPause.innerHTML = uiIcon("pause", 17);
@@ -35384,14 +35436,38 @@ var SinucationGame = class {
     this.elBtnSnap45.innerHTML = `${uiIcon("cam_45", 12)}<span>SUL</span>`;
     this.elBtnSnapCue.innerHTML = `${uiIcon("cam_cue", 12)}<span>TACO</span>`;
     this.elBtnSnapTop.innerHTML = `${uiIcon("cam_top", 12)}<span>TOPO</span>`;
+    this.elBtnCamMore.innerHTML = `${uiIcon("camera_more", 13)}<span>ANGULOS +</span>`;
+    this.elBtnCamClose.innerHTML = uiIcon("close", 16);
+    this.elBtnOrbitLeft.innerHTML = `${uiIcon("orbit_l", 14)}<span>45\xB0 ESQ</span>`;
+    this.elBtnOrbitRight.innerHTML = `${uiIcon("orbit_r", 14)}<span>45\xB0 DIR</span>`;
+    this.elBtnSpinClose.innerHTML = uiIcon("close", 16);
     this.elBtnSpinReset.innerHTML = `${uiIcon("reset", 12)}<span>ZERAR</span>`;
+    this.elBtnFineLeft.innerHTML = uiIcon("chevron_left", 16);
+    this.elBtnFineRight.innerHTML = uiIcon("chevron_right", 16);
     this.elBtnWalk1P.innerHTML = `${uiIcon("walk", 13)}<span>1\xAA PESSOA</span>`;
     this.elBtnZoomIn.innerHTML = uiIcon("zoom_in", 14);
     this.elBtnZoomOut.innerHTML = uiIcon("zoom_out", 14);
     this.elBihGizmo.innerHTML = `${uiIcon("move4", 13)}<span>ARRASTE</span>`;
   }
+  syncSpeedButton() {
+    const fast = Boolean(this.profile.fastSim);
+    this.elBtnSpeed.classList.toggle("fast-on", fast);
+    this.elBtnSpeed.innerHTML = `${uiIcon("bolt_speed", 12)}<span>${fast ? "2X" : "1X"}</span>`;
+  }
+  setCamPopoverOpen(open) {
+    this.camPopoverOpen = open;
+    if (open && this.spinPopoverOpen) {
+      this.setSpinPopoverOpen(false);
+    }
+    this.elCamPopover.classList.toggle("visible", open);
+    this.syncCameraSnapButtons();
+  }
   setSpinPopoverOpen(open) {
     this.spinPopoverOpen = open;
+    if (open && this.camPopoverOpen) {
+      this.camPopoverOpen = false;
+      this.elCamPopover.classList.remove("visible");
+    }
     this.elSpinPopover.classList.toggle("visible", open);
     this.elBtnSpinToggle.classList.toggle("open", open);
   }
@@ -35417,6 +35493,7 @@ var SinucationGame = class {
     this.simElapsed = 0;
     this.spaceCharging = false;
     this.setSpinPopoverOpen(false);
+    this.setCamPopoverOpen(false);
     this.scene3d.controls.enabled = !this.scene3d.walkFirstPerson;
     this.trickQueue = [];
     this.activeTrickTimer = 0;
@@ -35586,7 +35663,7 @@ var SinucationGame = class {
         title: spiky ? "TABELA DE ESPINHOS" : "TABELA DE BORRACHA ELASTICA",
         iconHtml: uiIcon(spiky ? "warn" : "orbit_r", 24),
         desc: spiky ? "Borda da mesa revestida com pregos enferrujados." : "Borda revestida com borracha vulcanizada de alta pressao.",
-        effectText: spiky ? "Encostar a Bola Branca nesta tabela causa FALTA (-1 Vida)! Bolas coloridas ricocheteiam normalmente." : "Multiplica o repique das bolas em 1.45x ao bater nesta tabela, acelerando tabelas longas."
+        effectText: spiky ? "Encostar a Bola Branca nesta tabela causa FALTA (-1 Vida)! Bolas coloridas ricocheteiam normalmente." : "Multiplica o repique das bolas em 1.32x ao bater nesta tabela, acelerando tabelas longas."
       });
       return;
     }
@@ -35622,7 +35699,7 @@ var SinucationGame = class {
           title: "CAO CARAMELO",
           iconHtml: relicSvg("caramelo_collar", 28),
           desc: "Vira-lata sagrado vigiando a porta meia-aberta do porao.",
-          effectText: hasCollar ? "Voce possui a Coleira do Caramelo! Quando estiver com 1 Vida, ele rosna pro rival (tremendo a mira dele) e puxa suas bolas pro buraco!" : "Reage aos impactos fortes na mesa. Se voce comprar o amuleto Coleira do Caramelo na loja, ele passa a ajudar quando voce estiver com 1 Vida!"
+          effectText: hasCollar ? "Voce possui a Coleira do Caramelo! Com 2 Vidas ou menos, ele rosna pro rival (tremendo a mira dele) e puxa suas bolas pro buraco!" : "Reage aos impactos fortes na mesa. Se voce comprar o amuleto Coleira do Caramelo na loja, ele passa a ajudar quando voce estiver com 2 Vidas ou menos!"
         });
       } else if (hit.propId === "cat") {
         this.openInspectorCard({
@@ -35649,7 +35726,7 @@ var SinucationGame = class {
           title: "MESA DE LITRAO E COPO AMERICANO",
           iconHtml: trickSvg("cachaca", 28),
           desc: "Mesa plastica amarela classica de bar brasileiro.",
-          effectText: "Elemento cenografico. No jogo, o truque Dose de Cachaca aumenta em +25% a potencia da sua tacada em troca de entortar levemente a vista no turno."
+          effectText: "Elemento cenografico. No jogo, o truque Dose de Cachaca aumenta em +38% a potencia da sua tacada em troca de entortar levemente a vista no turno."
         });
       }
     }
@@ -35736,12 +35813,41 @@ var SinucationGame = class {
     sound.unlock();
     this.tryLockHorizontalOrientation();
     this.clearPendingTimers();
+    clearActiveRun();
     this.profile.runsPlayed++;
     savePersistentProfile(this.profile);
     const ld = LOADOUTS.find((l) => l.id === (loadoutId ?? this.chosenLoadoutId)) ?? LOADOUTS[0];
     this.chosenLoadoutId = ld.id;
     this.state = this.createInitialRunState(ld);
     this.startMatchOnTable(TABLES[0], OPPONENTS[0]);
+  }
+  resumeSavedRun(saved) {
+    sound.unlock();
+    this.tryLockHorizontalOrientation();
+    this.clearPendingTimers();
+    this.hideModal();
+    this.hideInspector();
+    this.clearWorldBadges();
+    this.state = saved;
+    this.state.cosmetics = { ...this.profile.cosmetics };
+    this.syncSpinUi();
+    this.syncPowerUi(0, false);
+    this.scene3d.rebuildTable(this.state);
+    this.scene3d.snapCamera45();
+    this.syncCameraSnapButtons();
+    this.updateHud();
+    if (this.state.phase === "shop") {
+      this.showShopModal("CAMPANHA RETOMADA", 0);
+      return;
+    }
+    if (this.state.phase === "table_select") {
+      this.renderTableSelectModal();
+      return;
+    }
+    this.state.phase = "player_aim";
+    this.state.turn = "player";
+    this.updateHud();
+    this.showToast(`CAMPANHA RETOMADA: MESA ${this.state.stage}/${this.state.maxStages}`, 3.6);
   }
   startMatchOnTable(table, opponent) {
     this.clearPendingTimers();
@@ -35808,6 +35914,7 @@ var SinucationGame = class {
       this.queueTrickShowcase("enemy", "receive", eId, true);
     }
     this.updateHud();
+    saveActiveRun(this.state);
   }
   autoAimNearestValidBall() {
     const cue = this.state.balls.find((b) => b.owner === "cue" && !b.pocketed);
@@ -36092,11 +36199,11 @@ var SinucationGame = class {
     if (sz.kind === "beer") {
       color = "var(--amber-bright)";
       desc = "Poca umida e pegajosa de cerveja derramada no pano.";
-      effect = "Multiplica o atrito por 3.4x, freando drasticamente bolas que atravessam a mancha (Bolas Fantasmas flutuam e ignoram).";
+      effect = "Multiplica o atrito por 2.65x, freando drasticamente bolas que atravessam a mancha (Bolas Fantasmas flutuam e ignoram).";
     } else if (sz.kind === "ice") {
       color = "var(--cyan)";
       desc = "Placa congelada sobre o pano do porao.";
-      effect = "Reduz o atrito a quase zero (0.12x): qualquer bola que passar por cima desliza longe sem perder embalo!";
+      effect = "Reduz o atrito a 0.24x do normal: qualquer bola que passar por cima desliza longe sem perder embalo!";
     } else if (sz.kind === "sandpaper") {
       color = "#fb923c";
       desc = "Remendo aspero de lixa colado sobre o feltro.";
@@ -36132,6 +36239,15 @@ var SinucationGame = class {
   }
   bindControls() {
     window.addEventListener("pointerdown", () => sound.unlock(), { once: true });
+    this.elBtnSpeed.addEventListener("click", () => {
+      this.profile.fastSim = !this.profile.fastSim;
+      savePersistentProfile(this.profile);
+      this.syncSpeedButton();
+      this.showToast(
+        this.profile.fastSim ? "VELOCIDADE 2X ATIVA: BOLAS E TURNO DO RIVAL ACELERADOS!" : "VELOCIDADE 1X PADRAO ATIVA",
+        2
+      );
+    });
     this.elBtnFullscreen.addEventListener("click", () => {
       void this.toggleFullscreenLandscape();
     });
@@ -36165,6 +36281,11 @@ var SinucationGame = class {
     });
     this.elBtnSpinClose.addEventListener("click", () => this.setSpinPopoverOpen(false));
     this.elBtnSpinOk.addEventListener("click", () => this.setSpinPopoverOpen(false));
+    this.elBtnCamMore.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.setCamPopoverOpen(!this.camPopoverOpen);
+    });
+    this.elBtnCamClose.addEventListener("click", () => this.setCamPopoverOpen(false));
     this.elBtnSpinReset.addEventListener("click", () => {
       if (this.state.phase !== "player_aim") return;
       this.state.spinTop = 0;
@@ -36353,6 +36474,9 @@ var SinucationGame = class {
       this.hideInspector();
       if (this.spinPopoverOpen) {
         this.setSpinPopoverOpen(false);
+      }
+      if (this.camPopoverOpen) {
+        this.setCamPopoverOpen(false);
       }
       if (e.button === 2) {
         if (slingshotActive && this.state.pullPower > 0.02) {
@@ -36882,6 +37006,7 @@ var SinucationGame = class {
       }
       this.state.phase = "player_aim";
       this.pendingStainSlotIdx = -1;
+      this.state.enemyMods.extraJitter += 0.025;
     } else {
       this.lastTrickAnimCtx = this.buildBaseTrickAnimContext({
         targetX: tx,
@@ -36955,6 +37080,8 @@ var SinucationGame = class {
     this.elBtnSnapNorth.classList.toggle("active-snap", s === "north");
     this.elBtnSnapEast.classList.toggle("active-snap", s === "east");
     this.elBtnSnapBar.classList.toggle("active-snap", s === "bar");
+    const secondarySnap = s === "west" || s === "north" || s === "east" || s === "bar";
+    this.elBtnCamMore.classList.toggle("active-mode", this.camPopoverOpen || secondarySnap);
   }
   cycleCue() {
     if (this.state.phase !== "player_aim" || this.state.cues.length <= 1) {
@@ -37027,11 +37154,11 @@ var SinucationGame = class {
     cueBall.swerve = this.state.spinSide * cueDef.spinMult * (0.45 + powerNorm * 0.65);
     this.state.ballInHand = false;
     this.spaceCharging = false;
-    if (this.state.playerLives <= 1 && this.state.relics.includes("caramelo_collar")) {
-      mods.magnetPull += 0.65;
-    }
     for (const b of this.state.balls) b.railBounces = 0;
     if (mods.superPower) {
+      if (Math.abs(this.state.spinTop) < 0.08) {
+        cueBall.spinTop = -0.14;
+      }
       this.scene3d.spawnBurst(cueBall.x, cueBall.y, "#ff4500", 22);
       this.hitstopTimer = 0.06;
       this.scene3d.addShake(9.5, true);
@@ -37056,14 +37183,14 @@ var SinucationGame = class {
       this.scene3d.syncBalls(this.state.balls, false);
     }
     if (cueDef.shotgunPulse) {
-      this.scene3d.spawnBurst(cueBall.x, cueBall.y, "#f59e0b", 12);
+      this.scene3d.spawnBurst(cueBall.x, cueBall.y, "#f59e0b", 14);
       for (const other of this.state.balls) {
-        if (other.pocketed || other.id === cueBall.id) continue;
+        if (other.pocketed || other.id === cueBall.id || other.owner === "cue") continue;
         const dx = other.x - cueBall.x;
         const dy = other.y - cueBall.y;
         const d = Math.hypot(dx, dy);
-        if (d > 1 && d < 68) {
-          const push = (1 - d / 68) * 210 / other.mass;
+        if (d > 1 && d < 96) {
+          const push = (1 - d / 96) * 235 / other.mass;
           other.vx += dx / d * push;
           other.vy += dy / d * push;
         }
@@ -37101,7 +37228,7 @@ var SinucationGame = class {
       this.showToast("O CRUPIE MUTOU A MESA!", 2.6);
       this.updateHud();
     }
-    if (this.state.playerLives <= 1 && this.state.relics.includes("caramelo_collar")) {
+    if (this.state.playerLives <= 2 && this.state.relics.includes("caramelo_collar")) {
       this.scene3d.triggerCarameloBark();
       this.showToast("CARAMELO ROSNOU PRO RIVAL: MIRA DELE TREMEU!", 2);
     }
@@ -37133,15 +37260,19 @@ var SinucationGame = class {
       }
       this.updateHud();
     }
-    const enemyShotDelayMs = decision.useItem ? 1550 : 700;
+    const baseEnemyDelay = decision.useItem ? 1550 : 700;
+    const enemyShotDelayMs = Math.round(
+      baseEnemyDelay * (this.profile.fastSim ? 0.52 : 1)
+    );
     this.enemyActionTimeout = window.setTimeout(() => {
       this.enemyActionTimeout = null;
       if (this.state.phase !== "enemy_thinking") return;
       const cueBall = this.state.balls.find((b) => b.owner === "cue" && !b.pocketed);
       if (!cueBall) return;
       const mods = this.state.enemyMods;
-      const speed = Math.min(1560, (185 + decision.powerNorm * 930) * mods.powerMult);
-      cueBall.mass = 1;
+      const maxSpd = mods.superPower ? 2250 : 1560;
+      const speed = Math.min(maxSpd, (185 + decision.powerNorm * 930) * mods.powerMult);
+      cueBall.mass = mods.superPower ? 1.35 : 1;
       cueBall.vx = Math.cos(decision.angle) * speed;
       cueBall.vy = Math.sin(decision.angle) * speed;
       cueBall.spinTop = decision.spinTop;
@@ -37174,6 +37305,18 @@ var SinucationGame = class {
       }
       return false;
     }
+    if (itemId === "bola_extra_rival") {
+      const targetOwner = actor === "player" ? "enemy" : "player";
+      const activeCount = this.state.balls.filter(
+        (b) => b.owner === targetOwner && !b.pocketed
+      ).length;
+      if (activeCount >= 6) {
+        if (actor === "player") {
+          this.showToast("RIVAL JA TEM 6 BOLAS ATIVAS NA MESA (LIMITE MAXIMO)!", 2);
+        }
+        return false;
+      }
+    }
     sound.playSabotage(itemId);
     if (actor === "player") {
       this.state.stats.sabotagesUsed++;
@@ -37195,7 +37338,7 @@ var SinucationGame = class {
     } else if (itemId === "cachaca") {
       myMods.drankThisTurn = true;
       myMods.powerMult = Math.min(1.6, myMods.powerMult + 0.38);
-      myMods.extraJitter += 0.015;
+      myMods.extraJitter += 0.01;
       this.showToast("DOSE DE CACHACA: +38% FORCA", 1.8);
     } else if (itemId === "bad_chalk") {
       foeMods.extraJitter += 0.115;
@@ -37294,8 +37437,11 @@ var SinucationGame = class {
       }
       this.state.surfaces = [];
       this.scene3d.rebuildSurfaces(this.state.surfaces);
+      if (actor === "player") {
+        myMods.magnetPull += 0.25;
+      }
       this.showToast(
-        actor === "player" ? "PANO DE BAR PASSADO: TODAS AS MANCHAS FORAM LIMPAS!" : `${this.state.opponent.name.toUpperCase()} PASSOU O PANO E LIMPOU AS MANCHAS!`,
+        actor === "player" ? "PANO DE BAR PASSADO: MANCHAS LIMPAS E FELTRO LUSTRADO!" : `${this.state.opponent.name.toUpperCase()} PASSOU O PANO E LIMPOU AS MANCHAS!`,
         2.4
       );
     } else if (itemId === "padlock" && pocketId !== void 0) {
@@ -37324,8 +37470,15 @@ var SinucationGame = class {
     this.state.phase = "player_aim";
     this.updateHud();
   }
-  grantRandomSabotageToPlayer() {
-    if (this.state.playerItems.length >= 4) return;
+  grantRandomSabotageToPlayer(fallbackCash = 0) {
+    if (this.state.playerItems.length >= 4) {
+      if (fallbackCash > 0) {
+        this.state.cash += fallbackCash;
+        sound.playCoinClink();
+        this.showToast(`BANDEJA CHEIA: CONVERTIDO EM +$${fallbackCash}!`, 2);
+      }
+      return;
+    }
     const keys = Object.keys(SABOTAGES);
     const pick = keys[Math.floor(Math.random() * keys.length)];
     this.state.playerItems.push(pick);
@@ -37336,10 +37489,11 @@ var SinucationGame = class {
     this.state.phase = "aftermath";
     this.timeScale = 1;
     this.updateHud();
+    const delayMs = this.profile.fastSim ? 620 : 1050;
     this.aftermathTimeout = window.setTimeout(() => {
       this.aftermathTimeout = null;
       fn();
-    }, 1050);
+    }, delayMs);
   }
   resolveTurnAfterSimulation() {
     this.timeScale = 1;
@@ -37449,13 +37603,44 @@ var SinucationGame = class {
     for (const p of rep.pocketedOwners) {
       if (p.mutation === "explosive") {
         if (p.owner === "player") {
-          this.spawnCallout(p.x, p.y, `-${damageUnit} VIDA RIVAL!`, "#ef4444");
-          this.inflictLifeDamage("enemy", damageUnit, "BOLA POLVORA EXPLODIU O RIVAL!");
+          this.spawnCallout(p.x, p.y, "-1 VIDA RIVAL!", "#ef4444");
+          this.inflictLifeDamage("enemy", 1, "BOLA POLVORA EXPLODIU O RIVAL (-1 VIDA)!");
         } else if (p.owner === "enemy") {
-          this.spawnCallout(p.x, p.y, `-${damageUnit} SUA VIDA!`, "#ef4444");
-          this.inflictLifeDamage("player", damageUnit, "BOLA POLVORA INIMIGA TE ATINGIU!");
+          this.spawnCallout(p.x, p.y, "-1 SUA VIDA!", "#ef4444");
+          this.inflictLifeDamage("player", 1, "BOLA POLVORA INIMIGA TE ATINGIU (-1 VIDA)!");
         }
       }
+    }
+    const unusedParasitePocketed = rep.pocketedOwners.some(
+      (p) => p.owner === "player" && p.mutation === "parasite" && rep.parasitesConverted === 0
+    );
+    if (shooter === "player" && (rep.parasitesConverted > 0 || unusedParasitePocketed)) {
+      this.state.cash += 2;
+      sound.playCoinClink();
+      this.state.enemyMods.extraJitter += 0.085;
+      const enemyActive = this.state.balls.filter(
+        (b) => b.owner === "enemy" && !b.pocketed
+      ).length;
+      if (enemyActive < 6) {
+        const nextId = Math.max(0, ...this.state.balls.map((b) => b.id)) + 1;
+        const nextNum = this.state.balls.filter((b) => b.owner === "enemy").length + 9;
+        const spot = findSafeSpotNear(
+          this.state.tableDef.rackCenter[0] * 0.48,
+          (Math.random() - 0.5) * 85,
+          this.state.tableDef,
+          this.state.balls,
+          this.state.pockets,
+          "enemy",
+          24
+        ) ?? [40, 0];
+        this.state.balls.push(createBall(nextId, nextNum, "enemy", "classic", spot[0], spot[1]));
+        this.scene3d.syncBalls(this.state.balls, false);
+        this.scene3d.spawnBurst(spot[0], spot[1], "#c084fc", 18);
+        this.spawnCallout(spot[0], spot[1], "PARASITA +$2 / +1 RIVAL!", "#c084fc");
+      } else {
+        this.spawnCallout(0, 0, "PARASITA +$2!", "#c084fc");
+      }
+      this.showToast("PARASITA DRENOU +$2, JOGOU +1 BOLA NO RIVAL E ENTORTOU A MIRA DELE!", 3.2);
     }
     const playerBallsSunk = rep.pocketedOwners.filter((p) => p.owner === "player");
     if (playerBallsSunk.length > 0) {
@@ -37465,13 +37650,18 @@ var SinucationGame = class {
       for (const p of playerBallsSunk) {
         let cashGain = 0;
         if (p.mutation === "gold") cashGain += 3;
+        if (p.mutation === "lead") cashGain += rep.boardsBroken > 0 ? 2 : 1;
+        if (p.mutation === "rubber" && p.railBounces > 0) cashGain += 2;
         if (p.goldPocket) cashGain += 2;
         if (this.state.relics.includes("gold_tooth")) {
           cashGain += p.railBounces > 0 ? 2 : 1;
         }
+        if (p.railBounces > 0 && this.state.relics.includes("truck_spring")) {
+          cashGain += 1;
+        }
         if (p.railBounces > 0 && this.state.relics.includes("chalk_line")) {
           cashGain += 2;
-          if (Math.random() < 0.45) this.grantRandomSabotageToPlayer();
+          if (Math.random() < 0.45) this.grantRandomSabotageToPlayer(1);
         }
         if (cashGain > 0) {
           this.state.cash += cashGain;
@@ -37479,24 +37669,33 @@ var SinucationGame = class {
           this.spawnCallout(p.x, p.y, `+$${cashGain}`, "#facc15");
         }
         if (p.mutation === "glass" && shooter === "player") {
-          this.grantRandomSabotageToPlayer();
-          this.spawnCallout(p.x, p.y, "+1 ITEM!", "#38bdf8");
+          this.grantRandomSabotageToPlayer(2);
+          this.spawnCallout(p.x, p.y, "+1 TRUQUE!", "#38bdf8");
         }
-        if (p.mutation === "vampire" && p.railBounces > 0 && shooter === "player") {
+        if (p.mutation === "vampire" && shooter === "player") {
           if (this.state.playerLives < this.state.playerMaxLives) {
             this.state.playerLives++;
             this.spawnCallout(p.x, p.y, "+1 VIDA (VAMPIRA)!", "#4ade80");
+          } else {
+            this.state.cash += 2;
+            sound.playCoinClink();
+            this.spawnCallout(p.x, p.y, "+$2 (VAMPIRA)!", "#facc15");
           }
         }
       }
-      if (shooter === "player" && playerBallsSunk.length >= 2 && this.state.relics.includes("dry_powder")) {
-        this.grantRandomSabotageToPlayer();
+      if (shooter === "player" && (wasBreakShot || playerBallsSunk.length >= 2 || rep.boardsBroken > 0 || rep.explosionsTriggered > 0) && this.state.relics.includes("dry_powder")) {
+        this.state.cash += 2;
+        sound.playCoinClink();
+        this.grantRandomSabotageToPlayer(2);
       }
     }
     if (committedFoul && !eightPocketed) {
       let dmg = damageUnit;
-      if (shooter === "enemy" && rep.cueScratched && this.state.relics.includes("rusty_nails")) {
-        dmg += 1;
+      if (shooter === "enemy" && this.state.relics.includes("rusty_nails")) {
+        if (rep.cueScratched) dmg += 1;
+        this.state.cash += 2;
+        sound.playCoinClink();
+        this.spawnCallout(0, 0, "+$2 (PREGOS)!", "#facc15");
       }
       if (rep.cueScratched) {
         this.spawnCallout(
@@ -37542,14 +37741,17 @@ var SinucationGame = class {
     } else {
       this.state.enemyMods = freshMods();
     }
-    if (this.state.sawActiveTurns > 0) {
-      this.state.sawActiveTurns--;
-    }
-    for (const pk of this.state.pockets) {
-      if (pk.lockedTurns > 0) pk.lockedTurns--;
-    }
     const keepTurn = ownPocketedThisShot.length > 0 && !committedFoul;
-    if (keepTurn && shooter === "player" && Math.random() < 0.35) {
+    if (!keepTurn) {
+      if (this.state.sawActiveTurns > 0) {
+        this.state.sawActiveTurns--;
+      }
+      for (const pk of this.state.pockets) {
+        if (pk.lockedTurns > 0) pk.lockedTurns--;
+      }
+    }
+    const freeTrickChance = ownPocketedThisShot.length >= 2 ? 0.28 : 0.14;
+    if (keepTurn && shooter === "player" && Math.random() < freeTrickChance) {
       this.grantRandomSabotageToPlayer();
     }
     const nextTurn = keepTurn ? shooter : shooter === "player" ? "enemy" : "player";
@@ -37565,6 +37767,7 @@ var SinucationGame = class {
       if (!keepTurn) {
         this.autoAimNearestValidBall();
       }
+      saveActiveRun(this.state);
     } else {
       this.state.phase = "enemy_thinking";
       this.executeEnemyTurn();
@@ -37593,6 +37796,7 @@ var SinucationGame = class {
     if (this.state.stage >= this.state.maxStages) {
       this.profile.campaignsWon++;
       savePersistentProfile(this.profile);
+      clearActiveRun();
       this.state.phase = "victory";
       this.updateHud();
       this.showVictoryModal(reason);
@@ -37604,11 +37808,13 @@ var SinucationGame = class {
     const firstClassic = this.state.playerDeck.indexOf("classic");
     this.state.selectedDeckSlot = firstClassic >= 0 ? firstClassic : 0;
     this.generateShopOffers();
+    saveActiveRun(this.state);
     this.updateHud();
     this.showShopModal(reason, bonus);
   }
   onGameOver(reason) {
     this.clearPendingTimers();
+    clearActiveRun();
     this.profile.bestCash = Math.max(this.profile.bestCash, this.state.cash);
     savePersistentProfile(this.profile);
     this.state.phase = "gameover";
@@ -37616,7 +37822,7 @@ var SinucationGame = class {
     this.showGameOverModal(reason);
   }
   generateShopOffers() {
-    const ballPool = [
+    const rawBallPool = [
       "lead",
       "explosive",
       "ghost",
@@ -37627,6 +37833,11 @@ var SinucationGame = class {
       "rubber",
       "vampire"
     ];
+    const ballPool = rawBallPool.filter((id) => {
+      if (id === "explosive" && this.state.playerDeck.includes("explosive")) return false;
+      if (id === "parasite" && this.state.playerDeck.includes("parasite")) return false;
+      return true;
+    });
     const bPick = ballPool[Math.floor(Math.random() * ballPool.length)];
     const unownedCues = Object.keys(CUES).filter(
       (id) => id !== "bar" && !this.state.cues.includes(id)
@@ -37711,6 +37922,7 @@ var SinucationGame = class {
     this.keysDown.clear();
     this.spaceCharging = false;
     this.setSpinPopoverOpen(false);
+    this.setCamPopoverOpen(false);
     this.elModal.innerHTML = html;
     this.elModal.classList.toggle("peek-3d", mode === "peek-3d");
     this.elModal.classList.toggle("title-hub-bg", mode === "title-hub");
@@ -37763,11 +37975,11 @@ var SinucationGame = class {
       const icon = cls.includes("done") ? uiIcon("check", 12) : isBoss ? uiIcon("skull", 13) : avatarSvg(opp.id, 18);
       steps.push(`<div class="${cls}">${icon}<span>M${st}: ${opp.name}</span></div>`);
       if (inShop && st === this.state.stage && st < this.state.maxStages) {
-        steps.push(`<span class="step-sep">\u203A</span>`);
+        steps.push(`<span class="step-sep">${uiIcon("chevron_right", 12)}</span>`);
         steps.push(`<div class="step-node current">${uiIcon("coin", 13)}<span>BALCAO</span></div>`);
       }
       if (st < this.state.maxStages) {
-        steps.push(`<span class="step-sep">\u203A</span>`);
+        steps.push(`<span class="step-sep">${uiIcon("chevron_right", 12)}</span>`);
       }
     }
     return `<div class="campaign-stepper">${steps.join("")}</div>`;
@@ -37776,19 +37988,25 @@ var SinucationGame = class {
     this.clearPendingTimers();
     this.state.phase = "title";
     const curLoadout = LOADOUTS.find((l) => l.id === this.chosenLoadoutId) ?? LOADOUTS[0];
+    const savedRun = loadActiveRun();
+    const continueBtnHtml = savedRun ? `<button class="btn-primary btn-continue-run" id="btn-continue-saved-run">
+          ${uiIcon("play", 17)} CONTINUAR CAMPANHA (MESA ${savedRun.stage}/${savedRun.maxStages} \xB7 $${savedRun.cash})
+        </button>` : "";
     this.showModal(
       `
       <div class="modal-card title-hub-card">
         <div>
-          <span class="logo-badge">TEFO GAMES \xB7 V0.9.6</span>
+          <span class="logo-badge">TEFO GAMES \xB7 V1.0</span>
           <h1 class="hero-logo">SINUCATION</h1>
           <p class="modal-sub" style="max-width:440px;margin:4px auto 0">
             Sinuca 3D clandestina de eliminacao tatica e mutacao de boteco. Limpe suas bolas + Bola 8 ou apague as vidas do rival na base do truque sujo.
           </p>
         </div>
 
+        ${continueBtnHtml}
+
         <button class="btn-primary btn-hero" id="btn-open-loadouts">
-          ${uiIcon("play", 18)} JOGAR CAMPANHA
+          ${uiIcon("play", 18)} ${savedRun ? "NOVA CAMPANHA" : "JOGAR CAMPANHA"}
         </button>
 
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:100%">
@@ -37814,6 +38032,9 @@ var SinucationGame = class {
     `,
       "title-hub"
     );
+    if (savedRun) {
+      document.getElementById("btn-continue-saved-run")?.addEventListener("click", () => this.resumeSavedRun(savedRun));
+    }
     document.getElementById("btn-open-loadouts")?.addEventListener("click", () => {
       this.showLoadoutSelectModal();
     });
@@ -37843,13 +38064,13 @@ var SinucationGame = class {
             <h4>${ld.name}</h4>
             <p>${ld.subtitle}</p>
             <div class="deck-strip" style="padding:4px 6px;justify-content:space-between">
-              <span style="display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:800">
+              <span style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800">
                 ${cueSvg(ld.cue, 19)} ${cueDef.shortName}
               </span>
               <span style="display:inline-flex;gap:2px">${tricksRow}</span>
             </div>
             <div style="display:flex;align-items:center;gap:3px;flex-wrap:wrap">
-              <span style="font-size:9px;color:var(--muted);font-weight:800">BOLAS:</span>
+              <span style="font-size:10px;color:var(--muted);font-weight:800">BOLAS:</span>
               ${ballsRow}
             </div>
           </div>
@@ -38045,6 +38266,7 @@ var SinucationGame = class {
       this.onTableVictory("MESA VENCIDA (ATALHO PROTOTIPO)");
     });
     document.getElementById("pause-quit")?.addEventListener("click", () => {
+      saveActiveRun(this.state);
       this.showTitleModal();
     });
   }
@@ -38242,12 +38464,59 @@ var SinucationGame = class {
       else this.hideModal();
     });
   }
+  buildShopOfferDeltaHtml(of) {
+    if (of.kind === "cue") {
+      const cand = CUES[of.id];
+      const curId = this.state.cues[this.state.activeCueIdx] ?? "bar";
+      const cur = CUES[curId];
+      const pDiff = Math.round((cand.powerMult - cur.powerMult) * 100);
+      const gDiff = Math.round(cand.guideLength - cur.guideLength);
+      const sDiff = Math.round((cand.spinMult - cur.spinMult) * 100);
+      const fmtPct = (v, lbl) => v === 0 ? `<span class="delta-neu">${lbl} =</span>` : `<span class="${v > 0 ? "delta-pos" : "delta-neg"}">${v > 0 ? "+" : ""}${v}% ${lbl}</span>`;
+      const fmtU = (v, lbl) => v === 0 ? `<span class="delta-neu">${lbl} =</span>` : `<span class="${v > 0 ? "delta-pos" : "delta-neg"}">${v > 0 ? "+" : ""}${v}u ${lbl}</span>`;
+      return `<div class="shop-delta-box">
+        <span class="delta-neu">vs ${cur.shortName}:</span>
+        ${fmtPct(pDiff, "Forca")} \xB7 ${fmtU(gDiff, "Guia")} \xB7 ${fmtPct(sDiff, "Efeito")}
+      </div>`;
+    }
+    if (of.kind === "ball") {
+      const cand = BALL_MUTATIONS[of.id];
+      const slotIdx = Math.max(
+        0,
+        Math.min(this.state.playerDeck.length - 1, this.state.selectedDeckSlot)
+      );
+      const curMut = BALL_MUTATIONS[this.state.playerDeck[slotIdx] ?? "classic"];
+      const mDiff = cand.mass - curMut.mass;
+      const mSpan = Math.abs(mDiff) < 0.01 ? `<span class="delta-neu">Massa ${cand.mass.toFixed(2)}x</span>` : `<span class="${mDiff > 0 ? "delta-pos" : "delta-neu"}">Massa ${mDiff > 0 ? "+" : ""}${mDiff.toFixed(2)}x</span>`;
+      return `<div class="shop-delta-box">
+        <span class="delta-neu">Sai #${slotIdx + 1} ${curMut.name}:</span> ${mSpan}
+      </div>`;
+    }
+    if (of.kind === "sabotage") {
+      const d = SABOTAGES[of.id];
+      const tMap = {
+        self: "Buff na Tacada",
+        opponent: "Sabota Rival",
+        pocket: "Tranca Cacapa",
+        match: "Altera Mesa"
+      };
+      return `<div class="shop-delta-box">
+        <span class="delta-pos">${tMap[d.target] ?? "Tatico"}</span> \xB7
+        <span class="delta-neu">Slots: ${this.state.playerItems.length}/4</span>
+      </div>`;
+    }
+    return `<div class="shop-delta-box">
+      <span class="delta-pos">Passivo Permanente</span> \xB7
+      <span class="delta-neu">Amuletos: ${this.state.relics.length}/4</span>
+    </div>`;
+  }
   showShopModal(winReason, bonusCash) {
     const deckHtml = this.state.playerDeck.map(
       (m, i) => `
         <button class="deck-chip ${i === this.state.selectedDeckSlot ? "target-slot" : ""}" data-slot="${i}" title="Clique para escolher qual bola sera substituida ao comprar uma Bola Mutante">
           ${ballMutationSvg(m, 20, "player")}
-          <span>#${i + 1} ${BALL_MUTATIONS[m].name} ${i === this.state.selectedDeckSlot ? "\u2605" : ""}</span>
+          <span>#${i + 1} ${BALL_MUTATIONS[m].name}</span>
+          ${i === this.state.selectedDeckSlot ? uiIcon("star", 12) : ""}
         </button>`
     ).join("");
     const sellItemsHtml = this.state.playerItems.length === 0 ? `<span style="color:var(--muted)">Sem truques</span>` : this.state.playerItems.map(
@@ -38303,16 +38572,18 @@ var SinucationGame = class {
         artHtml = relicSvg(of.id, 32);
         desc = d.desc;
       }
+      const deltaHtml = this.buildShopOfferDeltaHtml(of);
       const canBuy = !of.sold && !fullBlocked && this.state.cash >= of.price;
       const btnLabel = of.sold ? `${uiIcon("check", 13)} COMPRADO` : fullBlocked ? "LOTADO" : `COMPRAR \xB7 $${of.price}`;
       return `
           <div class="offer-card">
-            <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;flex-direction:column;gap:5px">
               <span class="cat-pill ${catClass}">${kindTag}</span>
               <div class="card-art-header">
                 <div class="card-art-medallion">${artHtml}</div>
                 <h4>${title}</h4>
               </div>
+              ${deltaHtml}
               <p>${desc}</p>
             </div>
             <button class="btn-primary" data-buy="${idx}" ${canBuy ? "" : "disabled"}>
@@ -38321,19 +38592,21 @@ var SinucationGame = class {
           </div>
         `;
     }).join("");
-    const canHeal = this.state.playerLives < this.state.playerMaxLives && this.state.cash >= 4;
+    const canHeal = this.state.playerLives < this.state.playerMaxLives && this.state.cash >= 3;
+    const canBuyMaxLife = !this.state.maxLifeBought && this.state.playerMaxLives < 4 && this.state.cash >= 7;
     const canReroll = this.state.cash >= this.state.rerollCost;
     const livesHearts = Array.from(
       { length: this.state.playerMaxLives },
       (_, i) => `<span class="heart-pip ${i < this.state.playerLives ? "p-on" : "off"}">${uiIcon("heart", 14)}</span>`
     ).join("");
+    const bonusTxt = bonusCash > 0 ? ` (+$${bonusCash})` : "";
     this.showModal(`
       <div class="modal-card">
         ${this.renderCampaignStepperHtml(true)}
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
           <div>
-            <div style="font-size:11px;color:var(--ok-bright);font-weight:800">${winReason} (+$${bonusCash})</div>
+            <div style="font-size:11px;color:var(--ok-bright);font-weight:800">${winReason}${bonusTxt}</div>
             <h2 class="modal-title">BALCAO CLANDESTINO</h2>
           </div>
           <div style="display:flex;align-items:center;gap:10px">
@@ -38343,7 +38616,7 @@ var SinucationGame = class {
         </div>
 
         <div class="deck-strip">
-          <strong>BOLAS (slot alvo \u2605):</strong> ${deckHtml}
+          <strong>BOLAS (slot alvo):</strong> ${deckHtml}
         </div>
 
         <div class="deck-strip">
@@ -38360,7 +38633,10 @@ var SinucationGame = class {
               ${uiIcon("dice", 15)} ROLAR OFERTAS ($${this.state.rerollCost})
             </button>
             <button class="btn-mini" id="shop-heal" ${canHeal ? "" : "disabled"}>
-              ${uiIcon("heal", 14)} CURAR +1 VIDA ($4)
+              ${uiIcon("heal", 14)} CURAR +1 VIDA ($3)
+            </button>
+            <button class="btn-mini" id="shop-max-life" ${canBuyMaxLife ? "" : "disabled"}>
+              ${uiIcon("heart", 14)} ${this.state.playerMaxLives >= 4 ? "VIDA MAX (4/4)" : "+1 VIDA MAX ($7)"}
             </button>
           </div>
           <button class="btn-primary" id="shop-next">
@@ -38372,6 +38648,7 @@ var SinucationGame = class {
     this.elModal.querySelectorAll("[data-slot]").forEach((btn) => {
       btn.addEventListener("click", () => {
         this.state.selectedDeckSlot = Number(btn.dataset.slot);
+        saveActiveRun(this.state);
         this.showShopModal(winReason, bonusCash);
       });
     });
@@ -38382,6 +38659,7 @@ var SinucationGame = class {
           this.state.playerItems.splice(idx, 1);
           this.state.cash += 2;
           sound.playCoinClink();
+          saveActiveRun(this.state);
           this.updateHud();
           this.showShopModal(winReason, bonusCash);
         }
@@ -38394,6 +38672,7 @@ var SinucationGame = class {
           this.state.relics.splice(idx, 1);
           this.state.cash += 3;
           sound.playCoinClink();
+          saveActiveRun(this.state);
           this.updateHud();
           this.showShopModal(winReason, bonusCash);
         }
@@ -38404,6 +38683,7 @@ var SinucationGame = class {
         const idx = Number(btn.dataset.cueManage);
         if (!this.state.cues[idx] || idx === this.state.activeCueIdx) return;
         this.state.activeCueIdx = idx;
+        saveActiveRun(this.state);
         this.updateHud();
         this.showShopModal(winReason, bonusCash);
       });
@@ -38418,6 +38698,7 @@ var SinucationGame = class {
           if (this.state.activeCueIdx > idx) this.state.activeCueIdx--;
           this.state.cash += sellVal;
           sound.playCoinClink();
+          saveActiveRun(this.state);
           this.updateHud();
           this.showShopModal(winReason, bonusCash);
         }
@@ -38435,14 +38716,28 @@ var SinucationGame = class {
       this.state.rerollCost += 1;
       this.generateShopOffers();
       sound.playSabotage();
+      saveActiveRun(this.state);
       this.updateHud();
       this.showShopModal(winReason, bonusCash);
     });
     document.getElementById("shop-heal")?.addEventListener("click", () => {
-      if (this.state.cash < 4 || this.state.playerLives >= this.state.playerMaxLives) return;
-      this.state.cash -= 4;
+      if (this.state.cash < 3 || this.state.playerLives >= this.state.playerMaxLives) return;
+      this.state.cash -= 3;
       this.state.playerLives++;
       sound.playCoinClink();
+      saveActiveRun(this.state);
+      this.updateHud();
+      this.showShopModal(winReason, bonusCash);
+    });
+    document.getElementById("shop-max-life")?.addEventListener("click", () => {
+      if (this.state.maxLifeBought || this.state.playerMaxLives >= 4 || this.state.cash < 7)
+        return;
+      this.state.cash -= 7;
+      this.state.maxLifeBought = true;
+      this.state.playerMaxLives = 4;
+      this.state.playerLives = Math.min(4, this.state.playerLives + 1);
+      sound.playCoinClink();
+      saveActiveRun(this.state);
       this.updateHud();
       this.showShopModal(winReason, bonusCash);
     });
@@ -38484,6 +38779,7 @@ var SinucationGame = class {
     } else if (of.kind === "relic") {
       this.state.relics.push(of.id);
     }
+    saveActiveRun(this.state);
     this.updateHud();
     this.showShopModal(winReason, bonusCash);
   }
@@ -38497,6 +38793,12 @@ var SinucationGame = class {
     }
     this.state.phase = "table_select";
     this.state.tableChoices = tierTables;
+    saveActiveRun(this.state);
+    this.renderTableSelectModal();
+  }
+  renderTableSelectModal() {
+    const nextOpp = OPPONENTS[Math.min(OPPONENTS.length - 1, this.state.stage - 1)];
+    const tierTables = this.state.tableChoices.length > 0 ? this.state.tableChoices : TABLES.filter((t) => t.tier === this.state.stage);
     const cardsHtml = tierTables.map(
       (t, i) => `
         <div class="offer-card" data-pick-table="${i}" style="cursor:pointer">
@@ -38666,7 +38968,7 @@ var SinucationGame = class {
             ${trickSvg(item, 25)}
           </button>`;
       } else {
-        sabHtml += `<button class="slot-btn empty" disabled>\xB7</button>`;
+        sabHtml += `<button class="slot-btn empty" disabled></button>`;
       }
     }
     this.elSabotageTray.innerHTML = sabHtml;
@@ -38683,7 +38985,77 @@ var SinucationGame = class {
       btn.addEventListener("click", () => this.inspectRelicSlot(btn.dataset.rel));
     });
     this.elBtnDeckPeek.innerHTML = `${uiIcon("bag_balls", 17)}<span>BOLAS (${s.playerDeck.length})</span>`;
+    this.syncActiveModifiersStrip();
     this.updateAimSafetyHud();
+  }
+  syncActiveModifiersStrip() {
+    const s = this.state;
+    const inMatch = s.phase === "player_aim" || s.phase === "selecting_pocket" || s.phase === "selecting_stain" || s.phase === "enemy_thinking" || s.phase === "simulating";
+    if (!inMatch) {
+      this.elActiveModsStrip.innerHTML = "";
+      return;
+    }
+    const pills = [];
+    if (s.sawActiveTurns > 0) {
+      pills.push(
+        `<span class="mod-pill hazard" data-mod-target="table">${uiIcon("warn", 11)} SERRA 2X (${s.sawActiveTurns}T)</span>`
+      );
+    }
+    if (s.rabbitFootReady) {
+      pills.push(
+        `<span class="mod-pill buff" data-mod-target="player">${uiIcon("check", 11)} PE DE COELHO</span>`
+      );
+    }
+    if (s.playerLives <= 2 && s.relics.includes("caramelo_collar")) {
+      pills.push(
+        `<span class="mod-pill buff" data-mod-target="player">CARAMELO ATIVO</span>`
+      );
+    }
+    if (s.playerMods.superPower) {
+      pills.push(`<span class="mod-pill buff" data-mod-target="player">COICE 2.35X</span>`);
+    }
+    if (s.playerMods.multiCue) {
+      pills.push(`<span class="mod-pill buff" data-mod-target="player">BRANCA 3X</span>`);
+    }
+    if (s.playerMods.ghostCuePass) {
+      pills.push(`<span class="mod-pill buff" data-mod-target="player">FANTASMA</span>`);
+    }
+    if (s.playerMods.magnetPull > 0.05) {
+      pills.push(`<span class="mod-pill buff" data-mod-target="player">IMA ATIVO</span>`);
+    }
+    if (s.playerMods.drankThisTurn) {
+      pills.push(`<span class="mod-pill buff" data-mod-target="player">CACHACA +38%</span>`);
+    }
+    if (s.playerMods.extraJitter > 0.02) {
+      pills.push(
+        `<span class="mod-pill debuff" data-mod-target="player">${uiIcon("warn", 11)} SEU GIZ TORTO</span>`
+      );
+    }
+    if (s.playerMods.blindSmoke) {
+      pills.push(
+        `<span class="mod-pill debuff" data-mod-target="player">${uiIcon("warn", 11)} FUMACA</span>`
+      );
+    }
+    if (s.enemyMods.extraJitter > 0.02) {
+      pills.push(
+        `<span class="mod-pill buff" data-mod-target="enemy">RIVAL C/ GIZ TORTO</span>`
+      );
+    }
+    if (s.enemyMods.blindSmoke) {
+      pills.push(
+        `<span class="mod-pill buff" data-mod-target="enemy">RIVAL NA FUMACA</span>`
+      );
+    }
+    this.elActiveModsStrip.innerHTML = pills.join("");
+    this.elActiveModsStrip.querySelectorAll("[data-mod-target]").forEach((el) => {
+      el.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const t = el.dataset.modTarget;
+        if (t === "enemy") this.inspectOpponentDossier();
+        else if (t === "table") this.inspectCurrentTableHud();
+        else this.inspectPlayerStatusHud();
+      });
+    });
   }
   updateAimSafetyHud() {
     const slot = document.getElementById("hud-safety-slot");
@@ -38816,13 +39188,17 @@ var SinucationGame = class {
       } else {
         this.timeScale = 1;
       }
-      this.physAccum += dt;
+      const simSpeedMult = this.profile.fastSim && this.timeScale >= 0.99 ? 1.85 : 1;
+      this.physAccum += dt * simSpeedMult;
       const stepDt = 1 / 240;
       const activeMods = this.state.turn === "player" ? this.state.playerMods : this.state.enemyMods;
-      const railMult = this.state.turn === "player" && this.state.relics.includes("truck_spring") ? 1.22 : 1;
+      const carameloBonus = this.state.turn === "player" && this.state.relics.includes("caramelo_collar") ? this.state.playerLives <= 1 ? 0.7 : this.state.playerLives === 2 ? 0.35 : 0 : 0;
+      const effMagnet = activeMods.magnetPull + carameloBonus;
+      const railMult = this.state.turn === "player" && this.state.relics.includes("truck_spring") ? 1.24 : 1;
       let stillMoving = true;
       let substeps = 0;
-      while (this.physAccum >= stepDt && substeps < 18) {
+      const maxSubsteps = this.profile.fastSim ? 34 : 18;
+      while (this.physAccum >= stepDt && substeps < maxSubsteps) {
         this.physAccum -= stepDt;
         substeps++;
         stillMoving = stepPhysics(
@@ -38832,7 +39208,7 @@ var SinucationGame = class {
           this.state.pockets,
           this.state.surfaces,
           this.state.turn,
-          activeMods.magnetPull,
+          effMagnet,
           railMult,
           this.activeReport,
           {
