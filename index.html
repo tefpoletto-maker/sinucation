@@ -136,9 +136,9 @@
     /* Symmetric 8-Ball-Pool-Style Top VS Duel Header */
     #topbar {
       position: absolute;
-      top: 6px;
-      left: 8px;
-      right: 8px;
+      top: max(6px, env(safe-area-inset-top));
+      left: max(8px, env(safe-area-inset-left));
+      right: max(8px, env(safe-area-inset-right));
       min-height: 48px;
       z-index: 12;
       display: flex;
@@ -238,6 +238,18 @@
       display: flex;
       align-items: center;
       gap: 3px;
+    }
+    .enemy-trick-mini {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 19px;
+      height: 19px;
+      border-radius: 4px;
+      background: rgba(69, 10, 10, 0.85);
+      border: 1px solid var(--danger);
+      box-shadow: 0 0 6px rgba(239, 68, 68, 0.55);
+      cursor: pointer;
     }
     .rack-socket {
       width: 17px;
@@ -403,7 +415,7 @@
     .snap-btn {
       flex: 1;
       min-width: 0;
-      min-height: 30px;
+      min-height: 32px;
       background: #151b18;
       color: var(--muted);
       border: 1.5px solid var(--border);
@@ -472,9 +484,9 @@
     /* Left Billiards Controls */
     #left-controls {
       position: absolute;
-      left: 8px;
+      left: max(8px, env(safe-area-inset-left));
       top: 60px;
-      bottom: 56px;
+      bottom: max(56px, calc(env(safe-area-inset-bottom) + 50px));
       width: 106px;
       z-index: 10;
       display: flex;
@@ -751,7 +763,7 @@
     }
     .nudge-btn {
       flex: 1;
-      height: 30px;
+      height: 32px;
       background: #18201c;
       border: 1.5px solid var(--border);
       border-radius: 5px;
@@ -790,9 +802,9 @@
     /* Right Skeuomorphic 8-Ball-Pool Power Meter */
     #right-controls {
       position: absolute;
-      right: 8px;
+      right: max(8px, env(safe-area-inset-right));
       top: 60px;
-      bottom: 56px;
+      bottom: max(56px, calc(env(safe-area-inset-bottom) + 50px));
       width: 78px;
       z-index: 10;
       display: flex;
@@ -907,9 +919,9 @@
     /* Unobstructed Bottom Corners (Center Open!) */
     #bottom-bar {
       position: absolute;
-      left: 8px;
-      right: 8px;
-      bottom: 6px;
+      left: max(8px, env(safe-area-inset-left));
+      right: max(8px, env(safe-area-inset-right));
+      bottom: max(6px, env(safe-area-inset-bottom));
       height: 46px;
       z-index: 10;
       display: flex;
@@ -1547,6 +1559,7 @@
     }
 
     .deck-chip {
+      min-height: 32px;
       padding: 4px 8px;
       border-radius: 5px;
       border: 1.5px solid #3f4a43;
@@ -1589,12 +1602,13 @@
     }
 
     @media (max-height: 440px), (orientation: portrait) and (max-width: 500px), (max-width: 780px) {
-      #topbar { min-height: 40px; max-height: 44px; top: 3px; gap: 4px; left: 5px; right: 5px; }
+      #topbar { min-height: 40px; max-height: 44px; top: max(3px, env(safe-area-inset-top)); gap: 4px; left: max(5px, env(safe-area-inset-left)); right: max(5px, env(safe-area-inset-right)); }
       .vs-wing { padding: 2px 5px; gap: 4px; }
       .vs-top-line { gap: 4px; font-size: 10px; white-space: nowrap; }
       .turn-badge { display: none; }
       .cash-pill { font-size: 10.5px; padding: 1px 5px 1px 3px; }
       .rack-socket { width: 15px; height: 15px; }
+      .enemy-trick-mini { width: 17px; height: 17px; }
       .icon-btn { width: 32px; height: 32px; }
       .icon-btn.speed-btn { min-width: 36px; height: 32px; font-size: 10px; padding: 0 5px; }
       .top-util-btns { gap: 3px; }
@@ -1602,22 +1616,23 @@
       .center-top-row { font-size: 10px; gap: 5px; white-space: nowrap; overflow: hidden; }
       #hud-stage { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       #speech-box { font-size: 10px; }
-      #active-mods-strip { top: 47px; left: 108px; right: 86px; gap: 4px; }
+      #active-mods-strip { top: 47px; left: 112px; right: 88px; gap: 4px; }
       #toast-stack { top: 70px; }
-      #bottom-bar { height: 38px; bottom: 3px; }
-      #left-controls { top: 48px; bottom: 44px; width: 100px; gap: 4px; }
-      #right-controls { top: 48px; bottom: 44px; width: 76px; }
-      #fine-wheel { height: 36px; width: 56px; }
-      .snap-btn { min-height: 28px; padding: 3px 1px; font-size: 10px; }
-      #btn-spin-toggle { min-height: 30px; padding: 4px 5px; font-size: 10px; }
-      #cam-popover { left: 110px; top: 48px; padding: 7px; gap: 5px; }
-      #spin-popover { left: 110px; top: 76px; padding: 7px; gap: 5px; }
+      #bottom-bar { height: 40px; bottom: max(3px, env(safe-area-inset-bottom)); left: max(5px, env(safe-area-inset-left)); right: max(5px, env(safe-area-inset-right)); }
+      #left-controls { top: 47px; bottom: 46px; left: max(5px, env(safe-area-inset-left)); width: 102px; gap: 3px; }
+      #right-controls { top: 47px; bottom: 46px; right: max(5px, env(safe-area-inset-right)); width: 76px; }
+      #fine-wheel { height: 32px; width: 58px; }
+      .snap-btn { min-height: 32px; padding: 3px 1px; font-size: 10px; }
+      #btn-spin-toggle { min-height: 32px; padding: 4px 5px; font-size: 10px; }
+      .nudge-btn { height: 32px; }
+      #cam-popover { left: 112px; top: 48px; padding: 7px; gap: 5px; }
+      #spin-popover { left: 112px; top: 76px; padding: 7px; gap: 5px; }
       #spin-pad { width: 68px; height: 68px; }
-      #walk-hud { left: 110px; bottom: 44px; padding: 5px 7px; gap: 6px; }
+      #walk-hud { left: 112px; bottom: 46px; padding: 5px 7px; gap: 6px; }
       #walk-pad { width: 74px; height: 74px; }
       #walk-knob { width: 30px; height: 30px; }
-      #inspector { bottom: 43px; padding: 8px 10px; gap: 5px; width: min(355px, calc(100% - 182px)); }
-      .ctrl-card { padding: 4px; gap: 3px; }
+      #inspector { bottom: 45px; padding: 8px 10px; gap: 5px; width: min(355px, calc(100% - 186px)); }
+      .ctrl-card { padding: 3px; gap: 3px; }
       .slot-btn { width: 34px; height: 32px; }
       #btn-deck-peek { height: 32px; padding: 0 8px; font-size: 10px; }
       .modal-card { max-height: calc(100% - 4px); padding: 7px 11px; gap: 5px; }
@@ -1677,7 +1692,7 @@
             <span id="hud-enemy-turn"></span>
             <strong id="hud-enemy-name">ZE FICHA</strong>
           </div>
-          <div class="mini-rack-row" id="hud-enemy-rack" title="Bolas do Rival Restantes"></div>
+          <div class="mini-rack-row" id="hud-enemy-rack" title="Bolas e Truques do Rival"></div>
         </div>
         <div id="hud-enemy-avatar"></div>
         <div class="top-util-btns">
@@ -1703,8 +1718,8 @@
           <button class="snap-btn" id="btn-snap-cue" title="Visao baixa alinhada atras do taco">TACO</button>
           <button class="snap-btn" id="btn-snap-top" title="Visao de planta 85 graus">TOPO</button>
         </div>
-        <button class="btn-mini" id="btn-cam-more" style="width:100%;min-height:28px;font-size:10px;padding:4px" title="Abrir mais angulos de camera e passeio pelo boteco"></button>
-        <button class="btn-mini" id="btn-cue" style="width:100%;min-height:30px;font-size:10px;padding:4px" title="Inspecionar ou Trocar Taco (Tecla X)"></button>
+        <button class="btn-mini" id="btn-cam-more" style="width:100%;min-height:32px;font-size:10px;padding:4px" title="Abrir mais angulos de camera e passeio pelo boteco"></button>
+        <button class="btn-mini" id="btn-cue" style="width:100%;min-height:32px;font-size:10px;padding:4px" title="Inspecionar ou Trocar Taco (Tecla X)"></button>
       </div>
 
       <button id="btn-spin-toggle" title="Abrir ou minimizar ajuste de Efeito na bola branca">
@@ -1800,6 +1815,6 @@
     <div id="modal-overlay"></div>
   </div>
 
-  <script type="module" src="./assets/app.js?v=20"></script>
+  <script type="module" src="./assets/app.js?v=21"></script>
 </body>
 </html>

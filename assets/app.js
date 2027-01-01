@@ -25501,7 +25501,7 @@ var SABOTAGES = {
     price: 5,
     color: "#dc2626",
     icon: "SER",
-    desc: "Luz vermelha por 2 turnos completos: qualquer falta na mesa arranca 2 Vidas."
+    desc: "Luz vermelha por 2 turnos: faltas arrancam 2 Vidas, o ronco intimida a mira do rival e falta dele paga +$2."
   },
   magnet_pulse: {
     id: "magnet_pulse",
@@ -34701,7 +34701,8 @@ var Scene3DRenderer = class {
       }
     }
     const showCue = cueBall !== void 0 && (state.phase === "player_aim" || state.phase === "enemy_thinking" || state.phase === "title");
-    const showAim = cueBall !== void 0 && state.phase === "player_aim" && !state.playerMods.blindSmoke;
+    const isEnemyTelegraph = cueBall !== void 0 && state.phase === "enemy_thinking";
+    const showAim = cueBall !== void 0 && (state.phase === "player_aim" && !state.playerMods.blindSmoke || isEnemyTelegraph);
     this.cueGroup.visible = showCue;
     this.aimGroup.visible = showAim;
     if (showCue && cueBall) {
@@ -34716,7 +34717,8 @@ var Scene3DRenderer = class {
       }
       this.cueStickMesh.material.color.set(stickHex);
       this.cueTipMesh.material.color.set(tipHex);
-      const pullback = 11 + state.pullPower * 86;
+      const enemyPullAnim = isEnemyTelegraph ? 0.24 + Math.sin(this.elapsed * 5.2) * 0.14 : state.pullPower;
+      const pullback = 11 + enemyPullAnim * 86;
       const cosA = Math.cos(state.aimAngle);
       const sinA = Math.sin(state.aimAngle);
       this.cueGroup.position.set(
@@ -34747,58 +34749,94 @@ var Scene3DRenderer = class {
         posR.needsUpdate = true;
       }
       if (this.aimGroup.visible) {
-        const hasGlassEye = state.relics.includes("glass_eye");
-        const mult = hasGlassEye ? 1.75 : 1;
-        const maxGuide = cueDef.guideLength * mult;
-        const preview = computeAimPreview(
-          cueBall,
-          state.aimAngle,
-          state.balls,
-          state.tableDef,
-          maxGuide,
-          cueDef.postGuideLength * mult,
-          state.spinTop * cueDef.spinMult,
-          state.spinSide * cueDef.spinMult,
-          state.pockets,
-          state.surfaces,
-          cueDef.cueMassMult,
-          state.pullPower,
-          state.playerMods.ghostCuePass
-        );
-        const playerBallsLeft = state.balls.some((b) => b.owner === "player" && !b.pocketed);
-        const legalTargetOwner = playerBallsLeft ? "player" : "eight";
-        const isBreakLegal = state.isBreakShot && preview.hitBall !== null && preview.hitBall.owner !== "eight";
-        const isLegalHit = !preview.hitSpikeHazard && preview.hitBall !== null && (isBreakLegal || preview.hitBall.owner === legalTargetOwner || preview.hitBall.mutation === "ghost");
-        const lineColor = isLegalHit ? 16638023 : 15680580;
-        this.aimLineMat.color.setHex(lineColor);
-        this.ghostRing.material.color.setHex(lineColor);
-        const aimPos = this.aimLine.geometry.attributes.position;
-        const pts = preview.curvePoints;
-        const count = Math.min(MAX_AIM_VERTS, pts.length);
-        for (let idx = 0; idx < MAX_AIM_VERTS; idx++) {
-          const pt = pts[Math.min(count - 1, idx)];
-          aimPos.setXYZ(idx, pt[0], cueBall.radius, pt[1]);
-        }
-        this.aimLine.geometry.setDrawRange(0, count);
-        aimPos.needsUpdate = true;
-        const withinGuide = preview.impactDist <= maxGuide + 1.5;
-        this.ghostRing.visible = withinGuide;
-        if (withinGuide) {
-          this.ghostRing.position.set(preview.cueEndX, 1.2, preview.cueEndY);
-        }
-        const showPostVectors = withinGuide && preview.hitBall !== null;
-        this.targetLine.visible = showPostVectors;
-        this.cueDeflectLine.visible = showPostVectors;
-        if (showPostVectors && preview.hitBall) {
-          const tPos = this.targetLine.geometry.attributes.position;
-          tPos.setXYZ(0, preview.hitBall.x, preview.hitBall.radius, preview.hitBall.y);
-          tPos.setXYZ(1, preview.targetEndX, preview.hitBall.radius, preview.targetEndY);
-          tPos.needsUpdate = true;
-          this.cueDeflectMat.color.setHex(preview.cueScratchRisk ? 15680580 : 3718648);
-          const dPos = this.cueDeflectLine.geometry.attributes.position;
-          dPos.setXYZ(0, preview.cueEndX, cueBall.radius, preview.cueEndY);
-          dPos.setXYZ(1, preview.cueDeflectX, cueBall.radius, preview.cueDeflectY);
-          dPos.needsUpdate = true;
+        if (isEnemyTelegraph) {
+          const telePreview = computeAimPreview(
+            cueBall,
+            state.aimAngle,
+            state.balls,
+            state.tableDef,
+            265,
+            0,
+            0,
+            0,
+            state.pockets,
+            state.surfaces,
+            1,
+            0.6
+          );
+          const pulseRed = Math.sin(this.elapsed * 14) > 0 ? 16731469 : 12131356;
+          this.aimLineMat.color.setHex(pulseRed);
+          this.ghostRing.material.color.setHex(15680580);
+          const aimPos = this.aimLine.geometry.attributes.position;
+          const pts = telePreview.curvePoints;
+          const count = Math.min(MAX_AIM_VERTS, pts.length);
+          for (let idx = 0; idx < MAX_AIM_VERTS; idx++) {
+            const pt = pts[Math.min(count - 1, idx)];
+            aimPos.setXYZ(idx, pt[0], cueBall.radius, pt[1]);
+          }
+          this.aimLine.geometry.setDrawRange(0, count);
+          aimPos.needsUpdate = true;
+          const withinTele = telePreview.impactDist <= 266.5;
+          this.ghostRing.visible = withinTele;
+          if (withinTele) {
+            this.ghostRing.position.set(telePreview.cueEndX, 1.2, telePreview.cueEndY);
+          }
+          this.targetLine.visible = false;
+          this.cueDeflectLine.visible = false;
+        } else {
+          const hasGlassEye = state.relics.includes("glass_eye");
+          const mult = hasGlassEye ? 1.75 : 1;
+          const maxGuide = cueDef.guideLength * mult;
+          const preview = computeAimPreview(
+            cueBall,
+            state.aimAngle,
+            state.balls,
+            state.tableDef,
+            maxGuide,
+            cueDef.postGuideLength * mult,
+            state.spinTop * cueDef.spinMult,
+            state.spinSide * cueDef.spinMult,
+            state.pockets,
+            state.surfaces,
+            cueDef.cueMassMult,
+            state.pullPower,
+            state.playerMods.ghostCuePass
+          );
+          const playerBallsLeft = state.balls.some((b) => b.owner === "player" && !b.pocketed);
+          const legalTargetOwner = playerBallsLeft ? "player" : "eight";
+          const isBreakLegal = state.isBreakShot && preview.hitBall !== null && preview.hitBall.owner !== "eight";
+          const isLegalHit = !preview.hitSpikeHazard && preview.hitBall !== null && (isBreakLegal || preview.hitBall.owner === legalTargetOwner || preview.hitBall.mutation === "ghost");
+          const lineColor = isLegalHit ? 16638023 : 15680580;
+          this.aimLineMat.color.setHex(lineColor);
+          this.ghostRing.material.color.setHex(lineColor);
+          const aimPos = this.aimLine.geometry.attributes.position;
+          const pts = preview.curvePoints;
+          const count = Math.min(MAX_AIM_VERTS, pts.length);
+          for (let idx = 0; idx < MAX_AIM_VERTS; idx++) {
+            const pt = pts[Math.min(count - 1, idx)];
+            aimPos.setXYZ(idx, pt[0], cueBall.radius, pt[1]);
+          }
+          this.aimLine.geometry.setDrawRange(0, count);
+          aimPos.needsUpdate = true;
+          const withinGuide = preview.impactDist <= maxGuide + 1.5;
+          this.ghostRing.visible = withinGuide;
+          if (withinGuide) {
+            this.ghostRing.position.set(preview.cueEndX, 1.2, preview.cueEndY);
+          }
+          const showPostVectors = withinGuide && preview.hitBall !== null;
+          this.targetLine.visible = showPostVectors;
+          this.cueDeflectLine.visible = showPostVectors;
+          if (showPostVectors && preview.hitBall) {
+            const tPos = this.targetLine.geometry.attributes.position;
+            tPos.setXYZ(0, preview.hitBall.x, preview.hitBall.radius, preview.hitBall.y);
+            tPos.setXYZ(1, preview.targetEndX, preview.hitBall.radius, preview.targetEndY);
+            tPos.needsUpdate = true;
+            this.cueDeflectMat.color.setHex(preview.cueScratchRisk ? 15680580 : 3718648);
+            const dPos = this.cueDeflectLine.geometry.attributes.position;
+            dPos.setXYZ(0, preview.cueEndX, cueBall.radius, preview.cueEndY);
+            dPos.setXYZ(1, preview.cueDeflectX, cueBall.radius, preview.cueDeflectY);
+            dPos.needsUpdate = true;
+          }
         }
       }
     }
@@ -37341,7 +37379,7 @@ var SinucationGame = class {
       myMods.extraJitter += 0.01;
       this.showToast("DOSE DE CACHACA: +38% FORCA", 1.8);
     } else if (itemId === "bad_chalk") {
-      foeMods.extraJitter += 0.115;
+      foeMods.extraJitter += 0.135;
       this.showToast(
         actor === "player" ? "GIZ BATIZADO NO TACO DO RIVAL!" : "RIVAL BATIZOU SEU GIZ! CUIDADO COM O DESVIO!",
         2.3
@@ -37354,8 +37392,11 @@ var SinucationGame = class {
       );
     } else if (itemId === "saw") {
       this.state.sawActiveTurns = 2;
+      if (actor === "player") {
+        foeMods.extraJitter += 0.045;
+      }
       this.scene3d.addShake(6, true);
-      this.showToast("SERRA DE FERRO ATIVA: FALTAS E POLVORA CUSTAM 2 VIDAS!", 2.5);
+      this.showToast("SERRA DE FERRO ATIVA: FALTAS CUSTAM 2 VIDAS E INTIMIDAM O RIVAL!", 2.5);
     } else if (itemId === "magnet_pulse") {
       myMods.magnetPull += 1;
       this.showToast("IMA ATIVO: CACAPAS PUXAM SUAS BOLAS NESTA TACADA!", 2);
@@ -37691,6 +37732,11 @@ var SinucationGame = class {
     }
     if (committedFoul && !eightPocketed) {
       let dmg = damageUnit;
+      if (shooter === "enemy" && this.state.sawActiveTurns > 0) {
+        this.state.cash += 2;
+        sound.playCoinClink();
+        this.spawnCallout(0, 0, "+$2 (SANGUE DA SERRA)!", "#facc15");
+      }
       if (shooter === "enemy" && this.state.relics.includes("rusty_nails")) {
         if (rep.cueScratched) dmg += 1;
         this.state.cash += 2;
@@ -37930,26 +37976,40 @@ var SinucationGame = class {
     const cardEl = this.elModal.querySelector(".modal-card");
     if (cardEl) {
       let scrollPid = null;
+      let horizStrip = null;
+      let lastLocalX = 0;
       let lastLocalY = 0;
       let movedPx = 0;
       cardEl.addEventListener("pointerdown", (e) => {
         if (e.pointerType !== "touch" || !this.scene3d.forcedLandscape) return;
         scrollPid = e.pointerId;
-        lastLocalY = this.scene3d.clientToLocal(e.clientX, e.clientY).y;
+        const loc = this.scene3d.clientToLocal(e.clientX, e.clientY);
+        lastLocalX = loc.x;
+        lastLocalY = loc.y;
+        horizStrip = e.target.closest(".campaign-stepper, .tab-bar");
         movedPx = 0;
       });
       cardEl.addEventListener("pointermove", (e) => {
         if (e.pointerId !== scrollPid || !this.scene3d.forcedLandscape) return;
-        const curY = this.scene3d.clientToLocal(e.clientX, e.clientY).y;
-        const dy = curY - lastLocalY;
-        lastLocalY = curY;
-        movedPx += Math.abs(dy);
+        const loc = this.scene3d.clientToLocal(e.clientX, e.clientY);
+        const dx = loc.x - lastLocalX;
+        const dy = loc.y - lastLocalY;
+        lastLocalX = loc.x;
+        lastLocalY = loc.y;
+        movedPx += Math.hypot(dx, dy);
         if (movedPx > 4) {
-          cardEl.scrollTop -= dy;
+          if (horizStrip && Math.abs(dx) > Math.abs(dy)) {
+            horizStrip.scrollLeft -= dx;
+          } else {
+            cardEl.scrollTop -= dy;
+          }
         }
       });
       const endScroll = (e) => {
-        if (e.pointerId === scrollPid) scrollPid = null;
+        if (e.pointerId === scrollPid) {
+          scrollPid = null;
+          horizStrip = null;
+        }
       };
       cardEl.addEventListener("pointerup", endScroll);
       cardEl.addEventListener("pointercancel", endScroll);
@@ -37996,7 +38056,7 @@ var SinucationGame = class {
       `
       <div class="modal-card title-hub-card">
         <div>
-          <span class="logo-badge">TEFO GAMES \xB7 V1.0</span>
+          <span class="logo-badge">TEFO GAMES \xB7 V1.1</span>
           <h1 class="hero-logo">SINUCATION</h1>
           <p class="modal-sub" style="max-width:440px;margin:4px auto 0">
             Sinuca 3D clandestina de eliminacao tatica e mutacao de boteco. Limpe suas bolas + Bola 8 ou apague as vidas do rival na base do truque sujo.
@@ -38912,15 +38972,27 @@ var SinucationGame = class {
     }
     const eBalls = s.balls.filter((b) => b.owner === "enemy");
     const eActive = eBalls.filter((b) => !b.pocketed);
+    const enemyTricksBadges = s.enemyItems.length > 0 ? s.enemyItems.map(
+      (tId, idx) => `<span class="enemy-trick-mini" data-enemy-trick="${idx}" title="Truque do Rival: ${SABOTAGES[tId].name}">${trickSvg(tId, 14)}</span>`
+    ).join("") : "";
     if (eBalls.length > 0 && eActive.length === 0) {
-      this.elEnemyRack.innerHTML = `<span class="rack-8-pill">${ballMutationSvg("classic", 13, "eight")} RIVAL NA 8!</span>`;
+      this.elEnemyRack.innerHTML = `${enemyTricksBadges}<span class="rack-8-pill">${ballMutationSvg("classic", 13, "eight")} RIVAL NA 8!</span>`;
     } else {
-      this.elEnemyRack.innerHTML = eBalls.map((b) => {
+      const rackHtml = eBalls.map((b) => {
         if (b.pocketed) return `<span class="rack-socket"></span>`;
         const tag = BALL_MUTATIONS[b.mutation].shortTag || "";
         return `<span class="rack-socket filled-e" title="${BALL_MUTATIONS[b.mutation].name}">${tag}</span>`;
       }).join("");
+      this.elEnemyRack.innerHTML = `${enemyTricksBadges}${rackHtml}`;
     }
+    this.elEnemyRack.querySelectorAll("[data-enemy-trick]").forEach((el) => {
+      el.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const idx = Number(el.dataset.enemyTrick);
+        const itemId = this.state.enemyItems[idx];
+        if (itemId) this.inspectEnemyTrickOnRail(itemId);
+      });
+    });
     const sawWarn = s.sawActiveTurns > 0 ? "[SERRA 2X] " : "";
     this.elSpeech.textContent = `${sawWarn}${s.opponentSpeech}`;
     const activeCueId = s.cues[s.activeCueIdx] ?? "bar";
